@@ -1,0 +1,393 @@
+export const windows: Record<number, [string, string]> = {
+  2023: ["2023-07-08", "2023-10-01"],
+  2024: ["2024-06-15", "2024-09-08"],
+  2025: ["2025-06-21", "2025-09-21"],
+  2026: ["2026-07-15", "2026-09-13"],
+  2027: ["2027-07-03", ""],
+};
+const feasts: Record<number, [string, string]> = {
+  2023: ["06-27", "07-01"],
+  2024: ["06-15", "06-19"],
+  2025: ["06-05", "06-09"],
+  2026: ["05-26", "05-30"],
+  2027: ["05-15", "05-19"],
+};
+export const iso = (d: Date) => d.toISOString().slice(0, 10);
+export const nextDay = (s: string) => iso(new Date(Date.parse(s) + 86400000));
+export function work(s: string, sat: boolean) {
+  const day = new Date(s).getUTCDay(),
+    md = s.slice(5),
+    range = feasts[+s.slice(0, 4)];
+  if (
+    !day ||
+    (day === 6 && !sat) ||
+    ["07-15", "08-30", "10-29"].includes(md) ||
+    (range && md >= range[0] && md <= range[1])
+  )
+    return 0;
+  return md === "10-28" ? 0.5 : 1;
+}
+export function calendar(start: string, sat = false, n = 20) {
+  if (
+    !start ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > 365 ||
+    !windows[+start.slice(0, 4)]
+  )
+    return "";
+  let end = start;
+  for (let remaining = n; remaining > 0; end = nextDay(end)) {
+    remaining -= work(end, sat);
+    if (remaining <= 0) return end;
+  }
+  return "";
+}
+export function windowCheck(start: string, end: string, sat: boolean) {
+  const year = +start.slice(0, 4),
+    w = windows[year];
+  if (!w) return { ok: null, reason: "Bu yılın takvimi yok." };
+  if (
+    start < w[0] ||
+    (w[1] && end > w[1]) ||
+    end.slice(0, 4) !== start.slice(0, 4) ||
+    end <= start
+  )
+    return {
+      ok: false,
+      reason: "Tarihler yaz stajı aralığı dışında veya sırası hatalı.",
+    };
+  let n = 0;
+  for (let s = start; s <= end; s = nextDay(s)) n += work(s, sat);
+  return {
+    ok: n !== 20 ? false : w[1] ? true : null,
+    reason:
+      n +
+      " iş günü sayıldı. " +
+      (!w[1] ? "Güz başlangıcı henüz bilinmiyor." : "Gereken süre 20 iş günü."),
+  };
+}
+const lower = (s: string) => s.trim().toLocaleLowerCase("tr");
+const months =
+  "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık".split(
+    " ",
+  );
+export function parseDate(s: string) {
+  const m = lower(s).match(/^(\d{1,2})([./-]|\s+)(\d{1,2}|\p{L}+)\2(\d{4})$/u);
+  if (!m) return "";
+  const month = Number(m[3]) || months.indexOf(m[3]) + 1;
+  const d = new Date(Date.UTC(+m[4], month - 1, +m[1]));
+  return d.getUTCMonth() + 1 === month &&
+    d.getUTCDate() === +m[1] &&
+    d.getUTCFullYear() === +m[4]
+    ? iso(d)
+    : "";
+}
+const filled = (v: string) => !["", "-", "—", "yok"].includes(lower(v));
+const email = (s: string) => /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(s);
+function phone(v: string, mobile = false) {
+  return v.split(mobile ? /$^/ : /[,;/\n]+/).some((x) => {
+    const p = x.replace(/[\s()-]/g, "").replace(/^(\+90|90|0)/, "");
+    return mobile
+      ? /^5\d{9}$/.test(p)
+      : /^(?:[2345]\d{9}|850\d{7}|444\d{4})$/.test(p);
+  });
+}
+function person(s: string, boss = false) {
+  const parts = (
+    boss
+      ? s.replace(
+          /^(?:(?:prof|doç|dr|öğr|gör|arş|üyesi|yrd|müh|uzm|yük|y|av)\.?\s+)+/iu,
+          "",
+        )
+      : s
+  )
+    .trim()
+    .split(/ +/);
+  return (
+    parts.length >= 2 &&
+    parts.every((p) => /^\p{L}{2,}$/u.test(p) || (boss && /^\p{L}\.$/u.test(p)))
+  );
+}
+export function identity(raw: string, nation: string) {
+  const m = raw.match(/^([1-9]\d{10})(?:\s*\/\s*([\p{L}. ]+))?$/u);
+  if (!m || (m[1].startsWith("99") && !filled(nation) && !filled(m[2] || "")))
+    return false;
+  const a = [...m[1]].map(Number);
+  return (
+    ((a.slice(0, 9).reduce((v, x, i) => v + x * (i % 2 ? -1 : 7), 0) % 10) +
+      10) %
+      10 ===
+      a[9] && a.slice(0, 10).reduce((v, x) => v + x, 0) % 10 === a[10]
+  );
+}
+export const labels = [
+  "Belge türü",
+  "Öğrenci numarası",
+  "Ad soyad",
+  "Kimlik ve uyruk",
+  "Öğrenci e-postası ve cep telefonu",
+  "Firma adı",
+  "Faaliyet alanı",
+  "Firma telefonu",
+  "Firma e-postası",
+  "Çalışan sayısı",
+  "Mühendis sayısı ve alanı",
+  "Yurt dışı",
+  "Tarih sırası",
+  "Cumartesi",
+  "Ücret",
+  "Yetkili adı soyadı",
+  "Görev unvanı",
+  "Yetkili e-postası",
+  "Yetkili telefonu",
+  "Islak kaşe",
+  "Yetkili imzası",
+  "Onay ve teslim",
+  "Öğrenci imzası",
+  "",
+  "",
+  "Form başlığı",
+  "Staj dönemi ve süresi",
+];
+export const ids = labels.flatMap((v, i) => (v ? [i] : []));
+export type Fields = Record<string, string>;
+export type Check = {
+  id: number;
+  name: string;
+  status: "OK" | "FAIL" | "UNCERTAIN";
+  evidence: string;
+  message_to_student: string;
+};
+export function evaluate(
+  f: Fields,
+  uploaded: string,
+  source: string,
+  extra = "",
+) {
+  const checks: Check[] = [];
+  const value = (k: string) => f[k]?.trim() ?? "?";
+  function add(id: number, keys: string, pass: boolean | null, reason: string) {
+    const missing = keys.split(" ").some((k) => value(k) === "?");
+    const status =
+      missing || pass === null ? "UNCERTAIN" : pass ? "OK" : "FAIL";
+    const evidence = missing
+      ? "Alan güvenle okunamadı. Komisyon incelemeli."
+      : status === "FAIL"
+        ? "Koşul sağlanmadı. " + reason
+        : status === "OK"
+          ? "Koşul sağlandı. " + reason
+          : reason;
+    checks.push({
+      id,
+      name: labels[id],
+      status,
+      evidence,
+      message_to_student: status === "FAIL" ? labels[id] + " · " + reason : "",
+    });
+  }
+  const yn = (k: string) =>
+    ["e", "evet", "h", "hayır"].includes(lower(value(k)));
+  const yes = (k: string) => ["e", "evet"].includes(lower(value(k)));
+  const begin = parseDate(value("start")),
+    end = parseDate(value("end")),
+    approval = parseDate(value("approval"));
+  const no = value("no");
+  const excluded =
+    (value("corner") === "EK-1A" && value("title") !== "summer") ||
+    (value("title") === "term" && value("corner") !== "EK-1");
+  add(
+    0,
+    "corner title",
+    value("corner") === "EK-1" && value("title") === "summer",
+    excluded
+      ? "EK-1A dönem içi formu çalışma kapsamı dışında."
+      : "Sağ üstte EK-1 ve başlıkta Zorunlu Staj Kabul Formu (Yaz stajı) birlikte bulunmalı.",
+  );
+  add(
+    1,
+    "no",
+    /^\d{4}13709\d{3}$/.test(no) &&
+      +no.slice(0, 4) >= 2015 &&
+      +no.slice(0, 4) <= +uploaded.slice(0, 4),
+    "YYYY13709NNN biçimi ve 2015 ile yükleme yılı arasında giriş yılı gerekir.",
+  );
+  add(
+    2,
+    "name",
+    person(value("name")),
+    "En az iki kelime ve her kelimede en az iki harf gerekir.",
+  );
+  add(
+    3,
+    "tc" +
+      (value("tc").startsWith("99") && !value("tc").includes("/")
+        ? " nation"
+        : ""),
+    identity(value("tc"), value("nation")),
+    "11 hane, kontrol basamakları ve 99 ile başlayan numaralarda uyruk gerekir.",
+  );
+  add(
+    4,
+    "mail mobile",
+    email(value("mail")) && phone(value("mobile"), true),
+    "Geçerli e-posta ve 5 ile başlayan cep telefonu birlikte gerekir.",
+  );
+  for (const [id, k] of [
+    [5, "company"],
+    [6, "sector"],
+    [16, "role"],
+  ] as const)
+    add(
+      id,
+      k,
+      filled(value(k)),
+      "Alan veya ilgili kaşe üzerinde bilgi bulunmalı.",
+    );
+  for (const [id, k] of [
+    [7, "companyTel"],
+    [8, "companyMail"],
+    [17, "bossMail"],
+    [18, "bossTel"],
+  ] as const) {
+    const v = value(k),
+      stamp = k + "Stamp",
+      empty = !filled(v);
+    const ext = id === 18 && /^(?:dahili\s*)?\d{1,6}$/i.test(v);
+    const ok = empty
+      ? filled(value(stamp))
+      : k.endsWith("Mail")
+        ? email(v)
+        : phone(v) ||
+          (ext &&
+            (filled(value("companyTel")) || filled(value("companyTelStamp"))));
+    add(
+      id,
+      k +
+        (empty
+          ? " " + stamp
+          : ext && !filled(value("companyTel"))
+            ? " companyTel companyTelStamp"
+            : ""),
+      ok,
+      empty
+        ? "Boş alanda ilgili kaşede aynı iletişim bilgisi gerekir."
+        : ext
+          ? "Dahili numara için firma telefonu gerekir."
+          : k.endsWith("Mail")
+            ? "Tek @, noktalı alan adı ve boşluksuz adres gerekir."
+            : "10 haneli sabit, cep, 850 veya 7 haneli 444 numarası gerekir.",
+    );
+  }
+  add(
+    9,
+    "workers",
+    value("workers") === "yes",
+    "Rakamla veya yazıyla sıfırdan büyük çalışan sayısı gerekir.",
+  );
+  add(
+    10,
+    "engineers",
+    value("engineers") === "yes",
+    "Pozitif mühendis sayısı ve mühendislik alanı birlikte gerekir.",
+  );
+  for (const [id, k] of [
+    [11, "abroad"],
+    [13, "sat"],
+    [14, "paid"],
+  ] as const)
+    add(id, k, yn(k), "E, H, Evet veya Hayır yazılmalı.");
+  add(
+    12,
+    "start end",
+    !!begin && !!end && begin < end,
+    "Gün, ay, yıl sırasıyla iki geçerli tarih ve başlangıçtan sonra bitiş gerekir.",
+  );
+  add(
+    15,
+    "boss",
+    person(value("boss"), true),
+    "Ad soyad gerekli. Unvan ve noktalı baş harf kabul edilir.",
+  );
+  for (const [id, k] of [
+    [19, "seal"],
+    [20, "bossSign"],
+    [22, "studentSign"],
+  ] as const) {
+    const mark = value(k);
+    add(
+      id,
+      k,
+      mark === "wet"
+        ? extra
+          ? null
+          : true
+        : ["absent", "pasted", "dry", "wrong"].includes(mark)
+          ? false
+          : null,
+      (
+        {
+          wet: "Islak iz bulgusu. " + extra,
+          absent: "İz bulunamadı.",
+          pasted: "Yapıştırılmış görüntü bulgusu.",
+          dry: "Islak iz koşulu sağlanmadı.",
+          wrong: "İlgili kutuda değil.",
+        } as Fields
+      )[mark] || "İz kesin değerlendirilemedi.",
+    );
+  }
+  const gap = (Date.parse(begin) - Date.parse(uploaded)) / 86400000;
+  add(
+    21,
+    "approval start",
+    !!approval && approval <= uploaded && gap >= 20,
+    "Onay yüklemeden sonra olamaz. Başlangıca en az 20 takvim günü kalmalı. " +
+      (Number.isFinite(gap) ? gap + " gün." : "Tarih geçersiz."),
+  );
+  add(
+    25,
+    "code first revision revDate page",
+    value("code") === "KDYS.FR.0296" &&
+      value("first") === "19.03.2025" &&
+      value("page") === "1/1" &&
+      ((value("revision") === "00" && !value("revDate")) ||
+        (value("revision") === "01" && value("revDate") === "08.07.2026")),
+    "KDYS.FR.0296 · 19.03.2025 · 1/1 · 00 ve boş tarih veya 01 ve 08.07.2026 gerekir.",
+  );
+  const win = windowCheck(begin, end, yes("sat"));
+  add(
+    26,
+    "days start end sat",
+    value("days") === "20" && yn("sat") && !!begin && !!end ? win.ok : false,
+    "Formda 20 gün ve geçerli cumartesi bilgisi gerekir. " + win.reason,
+  );
+  checks.sort((a, b) => a.id - b.id);
+  return {
+    source,
+    uploaded,
+    excluded,
+    overall: excluded
+      ? "EXCLUDED"
+      : checks.some((c) => c.status === "FAIL")
+        ? "FAIL"
+        : checks.some((c) => c.status === "UNCERTAIN")
+          ? "NEEDS_HUMAN"
+          : "PASS",
+    checks,
+  };
+}
+export function compare(checks: Check[], a: Fields, b: Fields) {
+  return checks.map((c) => ({
+    id: c.id,
+    result:
+      !a[c.id] || !b[c.id]
+        ? "Bekliyor"
+        : a[c.id] !== b[c.id]
+          ? "Uzlaşma yok"
+          : c.status === "UNCERTAIN"
+            ? "Belirsiz"
+            : a[c.id] === c.status
+              ? "Uyumlu"
+              : "Farklı",
+  }));
+}

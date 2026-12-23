@@ -1,0 +1,127 @@
+[
+  [
+    "Belge EK-1 yaz stajı formu mu?",
+    "Sağ üst köşede EK-1 yazar. Başlıkta ZORUNLU STAJ KABUL FORMU (Yaz stajı) yazar. Belgede EK-1A ya da \"Dönem İçi\" yazıyorsa belge çalışmaya alınmaz. Bu iki ibare birbiriyle çelişiyorsa (sağ üstte EK-1, başlıkta Dönem İçi) madde yanlıştır.",
+    "EK-1 md. 0"
+  ],
+  [
+    "Öğrenci numarası doğru biçimde girilmiş mi?",
+    "12 hanedir ve yalnızca rakamdan oluşur. YYYY13709NNN düzenine uyar. Giriş yılı (YYYY) 2015 ile içinde bulunulan yıl arasındadır. Bölüm 2015'te öğrenci almaya başlamıştır.",
+    "EK-1 md. 1"
+  ],
+  [
+    "Ad ve soyad yalnızca harflerden mi oluşuyor?",
+    "Alan boş değildir. Yalnızca harf (Türkçe harfler dahil) ve boşluk içerir; rakam ya da işaret yoktur. En az iki sözcükten (ad ve soyad) oluşur. Her sözcük en az iki harftir; Türkçede tek harfli ad yoktur.",
+    "EK-1 md. 2"
+  ],
+  [
+    "TC kimlik numarası geçerli mi?",
+    "11 hanedir ve yalnızca rakamdan oluşur. İlk hane 0 değildir. 10. hane: 1., 3., 5., 7. ve 9. hanelerin toplamı 7 ile çarpılır; bundan 2., 4., 6. ve 8. hanelerin toplamı çıkarılır. Sonucun 10'a bölümünden kalan 10. haneye eşittir. 11. hane: İlk 10 hanenin toplamının 10'a bölümünden kalan 11. haneye eşittir. Numara 99 ile başlıyorsa (yabancı kimlik numarası) uyruk da yazılmıştır.",
+    "EK-1 md. 3"
+  ],
+  [
+    "Öğrencinin e-posta adresi ve telefonu girilmiş mi, biçimleri doğru mu?",
+    "E-posta ve telefon ikisi de yazılmıştır. E-posta, e-posta biçimine uyar. Telefon yalnızca cep telefonu olabilir: işaretler ve baştaki +90, 90 ya da 0 atıldıktan sonra 10 hanedir ve 5 ile başlar.",
+    "EK-1 md. 4"
+  ],
+  [
+    "Firma adı girilmiş mi?",
+    "Alan boş değildir. Bilgisayarla, elle ya da doğrudan o alana basılan kaşeyle yazılmış olabilir; kaşede firmanın adı yazar.",
+    "EK-1 md. 5"
+  ],
+  [
+    "Faaliyet alanı girilmiş mi?",
+    "Alan boş değildir. Bilgisayarla, elle ya da kaşeyle yazılmış olabilir. Yalnızca alanın dolu olup olmadığına bakılır; faaliyet alanının içeriği denetlenmez.",
+    "EK-1 md. 6"
+  ],
+  [
+    "Firma telefon numarası girilmiş mi, uygun bir numara mı?",
+    "Numara telefon biçimine uyar. Kısa ve dahili numaralar yanlıştır. Alana birden fazla numara yazılmışsa en az biri biçime uymalıdır. Kaşe istisnası geçerlidir: firma bölümüne kaşe basılmışsa ve kaşede telefon yazıyorsa alan boş olabilir.",
+    "EK-1 md. 7"
+  ],
+  [
+    "Firma e-posta adresi girilmiş mi, uygun biçimde mi?",
+    "Adres e-posta biçimine uyar. Kaşe istisnası geçerlidir: kaşe basılmışsa ve kaşede e-posta yazıyorsa alan boş olabilir. Kaşe basılmamışsa geçerli bir e-posta adresi yazılmış olmalıdır.",
+    "EK-1 md. 8"
+  ],
+  [
+    "Firma çalışan sayısı girilmiş mi?",
+    "Alan boş değildir. Yazılan değer bir sayıya karşılık gelir; rakamla ya da yazıyla yazılmış olabilir (\"elli\"). Sayı sıfırdan büyüktür. Değerin bir sayı belirtip belirtmediğine model mantıksal değerlendirmeyle karar verir.",
+    "EK-1 md. 9"
+  ],
+  [
+    "Mühendis sayısı ve alanları girilmiş mi?",
+    "Sıfırdan büyük bir sayı yazılmıştır. Mühendislerin alanı da belirtilmiştir: bilgisayar, elektrik, elektronik, makine vb. Formdaki başlık \"Mühendis Sayısı (Alan belirtilmesi)\" olduğu için alan zorunludur.",
+    "EK-1 md. 10"
+  ],
+  [
+    "Yurt dışı stajı bilgisi doğru biçimde girilmiş mi?",
+    "E/H alanı kuralı uygulanır.",
+    "EK-1 md. 11"
+  ],
+  [
+    "Staj başlama ve bitiş tarihleri doğru girilmiş mi?",
+    "İki tarih de yazılmıştır. İkisi de tarih biçimine uyar. Başlama tarihi bitiş tarihinden öncedir.",
+    "EK-1 md. 12"
+  ],
+  [
+    "Cumartesi çalışma bilgisi doğru biçimde girilmiş mi?",
+    "E/H alanı kuralı uygulanır. Değer \"E\" ya da \"Evet\" ise madde 26'daki iş günü hesabında cumartesiler de iş günü sayılır.",
+    "EK-1 md. 13"
+  ],
+  [
+    "Ücret bilgisi doğru biçimde girilmiş mi?",
+    "E/H alanı kuralı uygulanır.",
+    "EK-1 md. 14"
+  ],
+  [
+    "Yetkilinin adı soyadı girilmiş mi, yalnızca harflerden mi oluşuyor?",
+    "Madde 2'deki kurallar uygulanır. Unvanlar kabul edilir: Doç. Dr. Hüseyin GÜNEŞ Noktalı tek harf kısaltmaları kabul edilir: H. Alper Yılmaz Bilgisayarla, elle ya da isim kaşesiyle yazılmış olabilir.",
+    "EK-1 md. 15"
+  ],
+  [
+    "Yetkilinin görev unvanı girilmiş mi?",
+    "Alan boş değildir. Bilgisayarla, elle ya da kaşeyle yazılmış olabilir.",
+    "EK-1 md. 16"
+  ],
+  [
+    "Yetkilinin e-posta adresi girilmiş mi, doğru biçimde mi?",
+    "Adres e-posta biçimine uyar. Yetkili bölümüne basılan kaşede e-posta adresi yazıyorsa alan boş olabilir. Kişi kaşelerinde e-posta adresi genellikle bulunmaz.",
+    "EK-1 md. 17"
+  ],
+  [
+    "Yetkilinin telefon numarası girilmiş mi, doğru biçimde mi?",
+    "Numara telefon biçimine uyar. Firmanın telefon numarası formda ya da kaşede yazılıysa dahili numara da doğru sayılır. Kaşe istisnası geçerlidir.",
+    "EK-1 md. 18"
+  ],
+  [
+    "Kaşe var mı, ıslak mı, resim olarak yapıştırılmamış mı?",
+    "İmza/Kaşe kutusunda bir kaşe vardır. Firma kaşesi de, kişinin adını ve unvanını taşıyan isim kaşesi de geçerlidir. Kaşe ıslaktır. Kaşe resim olarak yapıştırılmamıştır. Üç koşuldan biri bile sağlanmıyorsa madde yanlıştır.",
+    "EK-1 md. 19"
+  ],
+  [
+    "Yetkilinin imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?",
+    "İmza, İmza/Kaşe kutusunun herhangi bir yerindedir; kaşenin üzerinde de yanında da olabilir. İmza ıslaktır. İmza resim olarak yapıştırılmamıştır.",
+    "EK-1 md. 20"
+  ],
+  [
+    "Onay tarihi doğru mu, belge zamanında teslim edilmiş mi?",
+    "Öğrenci onayı kısmına tarih yazılmıştır ve tarih biçimine uyar. Onay tarihi, belgenin yükleme tarihinden sonra değildir. Belgenin yükleme tarihi, staj başlangıcından en az 20 gün öncedir.",
+    "EK-1 md. 21"
+  ],
+  [
+    "Öğrenci imzası var mı, ıslak mı, resim olarak yapıştırılmamış mı?",
+    "İmza \"Öğrencinin Onayı\" kutusundadır. İmza ıslaktır. İmza resim olarak yapıştırılmamıştır.",
+    "EK-1 md. 22"
+  ],
+  [
+    "Form başlık kutusundaki bilgiler değiştirilmemiş mi?",
+    "Başlık kutusundaki beş alan, formun iki geçerli sürümünden birinin değerlerini taşır. İki sürümün değerleri karıştırılmışsa (örneğin Revizyon No 01, Revizyon Tarihi boş) ya da bir alan farklıysa madde yanlıştır.",
+    "EK-1 md. 25"
+  ],
+  [
+    "Staj tarihleri staj yapmaya uygun mu?",
+    "\"Yapacağı Staj Türü ve Gün Sayısı\" alanında 20 gün yazar. Yaz stajı her zaman 20 iş günüdür. Başlama ve bitiş tarihleri arasındaki iş günü sayısı tam 20'dir. Resmî ve dinî bayramlar iş günü sayılmaz. Cumartesi alanı \"E\" ise cumartesiler de iş günü sayılır. Staj, bahar dönemi bütünleme sınavları bittikten sonra başlar ve sonraki güz yarıyılı başlamadan biter. Böylece sınav ve bütünleme dönemleriyle çakışmaz. Tarihler aşağıdaki akademik takvimden alınır.",
+    "EK-1 md. 26"
+  ]
+]

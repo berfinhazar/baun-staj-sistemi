@@ -1,0 +1,632 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { all, one, run, atomic, advance, ready } from "../../lib/db";
+import { samples, spreadsheet } from "../../lib/documents";
+import { type RecordRow, type Stage } from "../../lib/shared";
+
+import { inspect, notebook } from "../../lib/vision";
+import { ids, compare, parseDate } from "../../lib/rules";
+import { ask, flush, smtp, telegram } from "../../lib/services";
+import { after } from "next/server";
+export const runtime = "nodejs";
+const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
+  NextResponse.json({ error: message }, { status });
+const select = "SELECT apps.*,name,no FROM apps JOIN users ON users.id=owner ";
+function user(req: NextRequest) {
+  return one(
+    "SELECT users.id,name,admin FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
+    req.cookies.get("staj")?.value || "",
+    Date.now(),
+  );
+}
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(
+    new Date(),
+  );
+function download(data: Uint8Array, ext: string, name: string) {
+  return new Response(new Uint8Array(data), {
+    headers: {
+      "Content-Type":
+        ext === "pdf" ? "application/pdf" : "application/octet-stream",
+      "Content-Disposition":
+        (ext === "pdf" ? "inline" : "attachment") +
+        '; filename="' +
+        name +
+        "." +
+        ext +
+        '"',
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+export async function GET(req: NextRequest) {
+  await ready;
+  const q = req.nextUrl.searchParams;
+  if (q.has("sample")) {
+    const i = Number(q.get("sample")),
+      file = (await samples)[i];
+    return file
+      ? download(file, i === 8 ? "xlsx" : "pdf", "demo-" + i)
+      : fail();
+  }
+  if (q.has("advisor")) {
+    const key = req.headers.get("x-advisor") || "";
+    if (
+      !one(
+        "SELECT token FROM advisor WHERE token=? AND expires>?",
+        key,
+        Date.now(),
+      )
+    )
+      return fail("Bağlantı geçersiz veya süresi dolmuş.", 403);
+    const rows = all(select + "WHERE status='done'") as unknown as RecordRow[];
+    if (q.has("excel"))
+      return download(spreadsheet(rows), "xlsx", "tamamlanan");
+    return NextResponse.json(
+      rows.map(({ name, no, start, end, company }) => ({
+        name,
+        no,
+        start,
+        end,
+        company,
+      })),
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const versions = all(
+    "SELECT id,kind,created,ext FROM versions ORDER BY id DESC",
+  );
+  if (q.has("version")) {
+    const f = one(
+      "SELECT data,ext FROM versions WHERE id=? AND id IN (SELECT max(id) FROM versions GROUP BY kind)",
+      Number(q.get("version")),
+    );
+    return f
+      ? download(f.data as Uint8Array, String(f.ext), "sablon")
+      : fail("Geçersiz sürüm", 404);
+  }
+  const u = user(req);
+  if (!u)
+    return q.size
+      ? fail("Oturum açın.", 401)
+      : NextResponse.json({
+          versions,
+          today: today(),
+          rows: [],
+          notes: [],
+          questions: [],
+        });
+  if (q.has("file")) {
+    const f = one(
+      "SELECT data,ext FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (?=1 OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
+      Number(q.get("file")),
+      u.admin,
+      u.admin,
+      u.id,
+    );
+    return f
+      ? download(f.data as Uint8Array, String(f.ext), "evrak")
+      : fail("Belge bulunamadı.", 404);
+  }
+  if (q.has("export") && u.admin === 1) {
+    const rows = all(
+      select + "WHERE status=?",
+      q.get("export") === "done" ? "done" : "approved",
+    ) as unknown as RecordRow[];
+    const ids = q.get("ids")?.split(",").map(Number);
+    return download(
+      spreadsheet(ids ? rows.filter((r) => ids.includes(r.id)) : rows),
+      "xlsx",
+      "staj",
+    );
+  }
+  const rows = all(
+    select + "WHERE ? OR owner=? ORDER BY apps.id DESC",
+    u.admin,
+    u.id,
+  ).map((r) => {
+    const files = all(
+      "SELECT id,kind,ext FROM files WHERE app=? AND (?=1 OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
+      r.id,
+      u.admin,
+      u.admin,
+      u.admin,
+    );
+    const file = files.find((f) => f.kind === "Form")?.id || 0;
+    const report = r.report ? JSON.parse(String(r.report)) : null;
+    const votes = u.admin ? all("SELECT * FROM votes WHERE file=?", file) : [];
+    const voted = votes.some((v) => v.judge === u.id);
+    const blind = u.admin && !voted;
+    const comparison =
+      votes.length === 2 && report && !report.excluded
+        ? compare(
+            report.checks,
+            JSON.parse(String(votes[0].answers)),
+            JSON.parse(String(votes[1].answers)),
+          )
+        : [];
+    const history =
+      blind || u.admin === 2
+        ? []
+        : all(
+            "SELECT at,message FROM events WHERE app=? ORDER BY id DESC",
+            r.id,
+          );
+    return {
+      ...r,
+      report: blind ? "" : r.report,
+      files: JSON.stringify(files),
+      file,
+      voted,
+      comparison,
+      history: JSON.stringify(history),
+      summary:
+        u.admin === 1
+          ? one("SELECT summary FROM books WHERE app=?", r.id)?.summary
+          : null,
+    };
+  });
+  const pref = one(
+    "SELECT channel,email,code,chat IS NOT NULL AS linked FROM preferences WHERE owner=?",
+    u.id,
+  );
+  const office = u.admin === 1;
+  return NextResponse.json(
+    {
+      versions,
+      pref,
+      mail: !!(process.env.SMTP_URL && process.env.MAIL_FROM),
+      bot: !!process.env.TELEGRAM_BOT_TOKEN,
+      today: today(),
+      user: u,
+      rows,
+      address: office ? one("SELECT address FROM settings")?.address : "",
+      questions: all(
+        "SELECT id,question,answer,verified FROM questions WHERE ? OR owner=? ORDER BY id DESC",
+        Number(office),
+        u.id,
+      ),
+      notes: all(
+        "SELECT message,channel,state FROM notes n LEFT JOIN outbox o ON n.id=o.note WHERE owner=? ORDER BY n.id DESC LIMIT 30",
+        u.id,
+      ).map(
+        (n) =>
+          n.message + (n.channel ? " · " + n.channel + " / " + n.state : ""),
+      ),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+async function readFile(form: FormData, kind: string) {
+  const file = form.get(kind);
+  if (
+    !(file instanceof File) ||
+    !file.size ||
+    file.size > (kind === "Defter" ? 25 : 5) * 1024 * 1024
+  )
+    throw Error();
+  const ext = file.name.toLowerCase().split(".").pop()!;
+  const data = Buffer.from(await file.arrayBuffer());
+  const ok = ext === "pdf" && data.subarray(0, 5).toString() === "%PDF-";
+  const zip = data.readUInt32BE(0) === 0x504b0304;
+  if (
+    kind === "Excel"
+      ? !(
+          ext === "xlsx" &&
+          zip &&
+          data.includes(Buffer.from("xl/workbook.xml"))
+        )
+      : !(
+          ok ||
+          (kind !== "Defter" &&
+            ((["jpg", "jpeg"].includes(ext) &&
+              data[0] === 255 &&
+              data[1] === 216) ||
+              (ext === "docx" &&
+                zip &&
+                data.includes(Buffer.from("word/document.xml")))))
+        )
+  )
+    throw Error();
+  return { kind, ext, data };
+}
+function save(id: number, f: Awaited<ReturnType<typeof readFile>>) {
+  run(
+    "INSERT INTO files(app,kind,ext,data) VALUES(?,?,?,?)",
+    id,
+    f.kind,
+    f.ext,
+    f.data,
+  );
+}
+export async function POST(req: NextRequest) {
+  if (req.headers.get("x-staj") !== "1") return fail();
+  await ready;
+  try {
+    after(async () => {
+      await flush();
+    });
+    const form = await req.formData();
+    const get = (k: string) => String(form.get(k) || "").trim();
+    const action = get("action"),
+      id = Number(get("id")),
+      note = get("note").slice(0, 600);
+    const success = NextResponse.json({ ok: true });
+    if (action === "login") {
+      const u = one("SELECT * FROM users WHERE email=?", get("email"));
+      if (
+        !u ||
+        !timingSafeEqual(
+          scryptSync(get("password"), String(u.salt), 32),
+          u.hash as Uint8Array,
+        )
+      )
+        return fail("E-posta veya parola hatalı.");
+      const token = randomBytes(32).toString("hex");
+      run(
+        "INSERT INTO sessions VALUES(?,?,?)",
+        token,
+        u.id,
+        Date.now() + 28800000,
+      );
+      success.cookies.set("staj", token, {
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge: 28800,
+      });
+      return success;
+    }
+    const u = user(req);
+    if (action === "ask" && note)
+      return NextResponse.json({
+        answer: ask(note, u && !u.admin ? Number(u.id) : 0),
+      });
+    if (!u) return fail("Tekrar giriş yapın.", 401);
+    if (action === "share" && u.admin === 1) {
+      run("DELETE FROM advisor");
+      const token = randomBytes(32).toString("hex");
+      run("INSERT INTO advisor VALUES(?,?)", token, Date.now() + 86400000);
+      return NextResponse.json({ token });
+    }
+    if (action === "revoke" && u.admin === 1) {
+      run("DELETE FROM advisor");
+      return success;
+    }
+    if (action === "logout") {
+      run("DELETE FROM sessions WHERE token=?", req.cookies.get("staj")!.value);
+      success.cookies.delete("staj");
+      return success;
+    }
+    if (action === "vote" && u.admin) {
+      const row = one(
+        "SELECT id FROM files WHERE app=? AND kind='Form' ORDER BY id DESC",
+        id,
+      );
+      if (!row || Number(row.id) !== Number(get("file")))
+        return fail("Belge değişmiş. Yenileyin.");
+      const answers = Object.fromEntries(ids.map((k) => [k, get("v" + k)]));
+      if (!Object.values(answers).every((v) => ["OK", "FAIL"].includes(v)))
+        return fail("Her maddeye karar verin.");
+      if (
+        !run(
+          "INSERT OR IGNORE INTO votes VALUES(?,?,?)",
+          row.id,
+          u.id,
+          JSON.stringify(answers),
+        ).changes
+      )
+        return fail("Karar zaten kaydedildi.");
+      return success;
+    }
+    if (u.admin === 2) return fail();
+    if (action === "version" && u.admin && [0, 8, 9, 10, 11].includes(id)) {
+      const d = await readFile(form, id === 8 ? "Excel" : "Şablon");
+      run(
+        "INSERT INTO versions(kind,ext,data) VALUES(?,?,?)",
+        id,
+        d.ext,
+        d.data,
+      );
+      return success;
+    }
+    if (action === "pref") {
+      const channel = z
+        .enum(["WEB", "EMAIL", "TELEGRAM"])
+        .parse(get("channel"));
+      const email = channel === "EMAIL" ? z.email().parse(get("email")) : "";
+      if (
+        (channel === "EMAIL" && !process.env.SMTP_URL) ||
+        (channel === "TELEGRAM" && !process.env.TELEGRAM_BOT_TOKEN)
+      )
+        return fail("Bu kanal için sunucu ayarı eksik.");
+      const code =
+        channel === "TELEGRAM" ? randomBytes(12).toString("hex") : null;
+      run(
+        "INSERT OR REPLACE INTO preferences VALUES(?,?,?,?,?,?)",
+        u.id,
+        code ? "WEB" : channel,
+        email,
+        null,
+        code,
+        Date.now(),
+      );
+      return success;
+    }
+    if (action === "link") {
+      const p = one("SELECT * FROM preferences WHERE owner=?", u.id);
+      if (!p?.code || Number(p.created) < Date.now() - 600000)
+        return fail("Eşleştirme kodu geçersiz.");
+      const updates = await telegram("getUpdates", { limit: 100 });
+      const chat = updates.find(
+        (x: { message?: { text: string; chat: { type: string } } }) =>
+          x.message?.chat.type === "private" &&
+          x.message.text === "/start " + p.code,
+      )?.message.chat.id;
+      if (!chat) return fail("Botta /start kodunu gönderin.");
+      run(
+        "UPDATE preferences SET channel='TELEGRAM',chat=?,code=NULL WHERE owner=?",
+        String(chat),
+        u.id,
+      );
+      return success;
+    }
+    if (action === "deleteRequest") {
+      run(
+        "INSERT INTO notes(owner,message) VALUES(1,?)",
+        "Veri silme talebi · " + u.name,
+      );
+      run(
+        "INSERT INTO notes(owner,message) VALUES(?,?)",
+        u.id,
+        "Silme talebiniz iletildi.",
+      );
+      return success;
+    }
+    if (!u.admin && action === "apply") {
+      const company = get("company"),
+        start = get("start"),
+        end = get("end"),
+        paid = Number(!!get("paid"));
+      if (
+        !get("consent") ||
+        !get("read") ||
+        !company ||
+        company.length > 100 ||
+        !z.iso.date().safeParse(start).success ||
+        !z.iso.date().safeParse(end).success ||
+        end <= start
+      )
+        return fail("Onayları, firmayı ve tarih sırasını kontrol edin.");
+      const docs = await Promise.all(
+        (paid ? ["Form", "Excel", "Ek-2"] : ["Form", "Excel"]).map((k) =>
+          readFile(form, k),
+        ),
+      );
+      const { hashes, ...result } = await inspect(
+        docs[0].data,
+        docs[0].ext,
+        today(),
+        (h) => !!one("SELECT app FROM images WHERE hash=? AND app!=?", h, id),
+        !!get("demo"),
+      );
+      const mismatch =
+        "readStart" in result &&
+        ((parseDate(result.readStart || "") &&
+          parseDate(result.readStart || "") !== start) ||
+          (parseDate(result.readEnd || "") &&
+            parseDate(result.readEnd || "") !== end) ||
+          (/^(e|evet|h|hayır)$/i.test(result.readPaid || "") &&
+            Number(/^e/i.test(result.readPaid || "")) !== paid));
+
+      return atomic(() => {
+        let app = id;
+        if (id) {
+          if (
+            !one(
+              "SELECT id FROM apps WHERE id=? AND owner=? AND status IN ('error','revise')",
+              id,
+              u.id,
+            )
+          )
+            return fail();
+        } else
+          app = Number(
+            run("INSERT INTO apps(owner) VALUES(?)", u.id).lastInsertRowid,
+          );
+        run(
+          "UPDATE apps SET company=?,start=?,end=?,paid=?,consent=CURRENT_TIMESTAMP,report=? WHERE id=?",
+          company,
+          start,
+          end,
+          paid,
+          JSON.stringify(result),
+          app,
+        );
+        docs.forEach((d) => save(app, d));
+        hashes.forEach((h) => run("INSERT INTO images VALUES(?,?)", app, h));
+        advance(
+          app,
+          result.overall === "FAIL" || result.excluded || mismatch
+            ? "error"
+            : "review",
+          (mismatch
+            ? "Beyan ile form tarih veya ücret bilgileri farklı. "
+            : "") +
+            result.checks
+              .map((c) => c.message_to_student)
+              .filter(Boolean)
+              .join(" "),
+        );
+        return success;
+      });
+    }
+    if (u.admin && action === "address") {
+      run("UPDATE settings SET address=?", z.email().parse(get("address")));
+      return success;
+    }
+    if (u.admin && action === "sendOffice") {
+      const selected = [...new Set(form.getAll("selected").map(Number))];
+      const rows = (
+        all(select + "WHERE status='approved'") as unknown as RecordRow[]
+      ).filter((r) => selected.includes(r.id));
+      const address = z
+        .email()
+        .parse(one("SELECT address FROM settings")?.address);
+      if (
+        !selected.length ||
+        selected.length !== rows.length ||
+        address.endsWith(".test")
+      )
+        return fail("Adres ve seçimleri kontrol edin.");
+      const locked = atomic(() => {
+        if (
+          selected.some((i) => one("SELECT app FROM delivery WHERE app=?", i))
+        )
+          return false;
+        selected.forEach((i) => run("INSERT INTO delivery VALUES(?)", i));
+        return true;
+      });
+      if (!locked) return fail("Gönderim zaten işleniyor.");
+      try {
+        const receipt = await smtp().sendMail({
+          from: process.env.MAIL_FROM,
+          to: address,
+          subject: "Staj başvuruları",
+          text: "Onaylı kayıtlar ektedir.",
+          attachments: [
+            { filename: "staj.xlsx", content: Buffer.from(spreadsheet(rows)) },
+          ],
+        });
+        if (!receipt.accepted.length) throw Error();
+      } catch {
+        selected.forEach((i) => run("DELETE FROM delivery WHERE app=?", i));
+        return fail("SMTP teslimi doğrulanamadı. Durumlar korunuyor.");
+      }
+      atomic(() => selected.forEach((i) => advance(i, "sent")));
+      return success;
+    }
+    if (u.admin && action === "simulate") {
+      const ids = [...new Set(form.getAll("selected").map(Number))];
+      return atomic(() => {
+        if (
+          !ids.length ||
+          !ids.every((i) =>
+            one(
+              "SELECT id FROM apps WHERE id=? AND status='approved' AND id NOT IN (SELECT app FROM delivery)",
+              i,
+            ),
+          )
+        )
+          return fail();
+        ids.forEach((i) =>
+          advance(i, "sent", "Demo gönderimi · e-posta çıkmadı"),
+        );
+        return success;
+      });
+    }
+    if (u.admin && action === "answer") {
+      const q = one("SELECT * FROM questions WHERE id=?", id);
+      if (!q || !(note || q.answer)) return fail();
+      run(
+        "UPDATE questions SET verified=1,answer=? WHERE id=?",
+        note || q.answer,
+        id,
+      );
+      run(
+        "INSERT INTO notes(owner,message) VALUES(?,?)",
+        q.owner,
+        note ? "Sorunuz cevaplandı." : "Size verilen yanıt doğrudur.",
+      );
+      return success;
+    }
+    if (action === "summarize" && u.admin) {
+      const f = one(
+        "SELECT id,data FROM files WHERE app=? AND kind='Defter' ORDER BY id DESC",
+        id,
+      );
+      if (!f) return fail();
+      try {
+        const summary = await notebook(Buffer.from(f.data as Uint8Array));
+        if (
+          f.id !==
+          one(
+            "SELECT max(id) AS id FROM files WHERE app=? AND kind='Defter'",
+            id,
+          )?.id
+        )
+          return fail("Defter değişti.");
+        run(
+          "INSERT OR REPLACE INTO books VALUES(?,?)",
+          id,
+          JSON.stringify(summary),
+        );
+        return success;
+      } catch {
+        return fail(
+          "Özet üretilemedi. PDF ve Ollama bağlantısını kontrol edin, tekrar deneyin.",
+        );
+      }
+    }
+    const doc = ["Defter", "Onay", "Sicil"].includes(action)
+      ? await readFile(form, action)
+      : null;
+    return atomic(() => {
+      const r = one("SELECT * FROM apps WHERE id=?", id);
+      if (!r || (!u.admin && r.owner !== u.id)) return fail();
+      const move = (s: Stage, n = "") => {
+        advance(id, s, n);
+        return success;
+      };
+      const is = (...s: string[]) => s.includes(String(r.status));
+      if (!u.admin) {
+        if (action === "appeal" && is("error")) return move("appeal", note);
+        if (
+          action === "Defter" &&
+          doc &&
+          is("active", "redo") &&
+          String(r.end) < today()
+        ) {
+          save(id, doc);
+          run("DELETE FROM books WHERE app=?", id);
+          return move("book");
+        }
+        return fail();
+      }
+      if (is("review", "appeal")) {
+        if (
+          action === "approve" &&
+          r.report &&
+          JSON.parse(String(r.report)).excluded
+        )
+          return fail("Dönem içi belge yaz stajına alınamaz.");
+        if (action === "approve") return move("approved");
+        if (action === "reject" && note) return move("revise", note);
+      }
+      if (action === "Onay" && doc && is("sent")) {
+        save(id, doc);
+        return move("active");
+      }
+      if (is("book", "accepted", "redo", "active")) {
+        if (action === "receive") {
+          run("UPDATE apps SET received=1 WHERE id=?", id);
+          return success;
+        }
+        if (action === "Sicil" && doc && r.received) {
+          save(id, doc);
+          return success;
+        }
+      }
+      if (is("book") && action === "accept") return move("accepted");
+      if (is("book") && action === "return" && note) return move("redo", note);
+      if (is("accepted") && action === "transfer" && r.received)
+        return move("done");
+      return fail();
+    });
+  } catch {
+    return fail(
+      "Alanları ve dosya biçimini kontrol edin. Dosya başına sınır 5 MB.",
+    );
+  }
+}
