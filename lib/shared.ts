@@ -36,8 +36,19 @@ export type Question = {
   question: string;
   answer: string;
   verified: number;
+  thread: string;
+  student: string;
+  studentNo: string;
+  status: string;
+  created: string;
+  updated: string;
+  original: string;
+  origin: string;
+  version: number;
+  shared: number;
 };
 export type View = {
+  chatModel?: string;
   versions?: { id: number; kind: number; created: string; ext: string }[];
   mail?: boolean;
   bot?: boolean;
@@ -68,17 +79,17 @@ export const templates = [
 export const faq = [
   [
     "Ücretli staj için hangi belgeler gerekli?",
-    "Başvuru formu, Excel ve Ek-2 yükleyin.",
+    "EK-1 yaz stajı kabul formu, EK-3 Excel tablosu ve EK-2 belgelerini doldurup yükleyin.",
   ],
   [
     "Ücretsiz staj için hangi belgeler gerekli?",
-    "Başvuru formu ve Excel yeterli.",
+    "EK-1 yaz stajı kabul formu ve EK-3 Excel tablosu yeterli.",
   ],
-  ["Ek-2 ne zaman gerekir?", "Ücret alacaksanız Ek-2 ekleyin."],
+  ["Ek-2 ne zaman gerekir?", "Ücret alacaksanız EK-2 belgesini de doldurun."],
   ["Başvurumu kim inceler?", "Son kararı staj komisyonu verir."],
   [
     "Staj sicil fişini nasıl teslim ederim?",
-    "Mühürlü zarfı komisyona elden verin.",
+    "Staj sicil fişi işveren tarafından doldurulur. Mühürlü zarfı komisyona elden verin.",
   ],
   [
     "Defteri ne zaman yüklerim?",
@@ -86,7 +97,7 @@ export const faq = [
   ],
   [
     "Staj defteri hangi formatta olmalı?",
-    "Defterinizi tarayarak PDF olarak yükleyin.",
+    "Staj defteri kapağı ve staj defteri iç sayfaları için iki ayrı Word dosyası var. Doldurduğunuz defteri tek PDF olarak tarayıp yükleyin.",
   ],
   [
     "İmzam görülmedi, ne yapmalıyım?",
@@ -111,18 +122,44 @@ export const faq = [
     "Aktar ne demek?",
     "Komisyonun tamamladığı staj danışman tablosuna eklenir.",
   ],
-  ["Sicil fişini sisteme kim yükler?", "Komisyon isterse taramayı arşivler."],
+  [
+    "Sicil fişini sisteme kim yükler?",
+    "Staj sicil fişi elden teslim edilir. Komisyon isterse taramayı arşivler.",
+  ],
   [
     "Başvurum reddedildi, ne yapmalıyım?",
     "Notu okuyup belgeleri düzelterek yeniden gönderin.",
   ],
   [
     "Başvuru formunu nereden indiririm?",
-    "Bilgi merkezindeki örnek belgeleri açın.",
+    "Yaz stajı için EK-1 yaz stajı kabul formu indirin. Dönem içi stajda EK-1A kullanılır. Bu sistem yalnız yaz stajı başvurularını değerlendirir.",
   ],
-  ["Excel gerekli mi?", "Ücretli ve ücretsiz başvurularda gerekir."],
+  [
+    "Excel gerekli mi?",
+    "EK-3 Excel tablosu hem ücretli hem ücretsiz başvurularda gerekir.",
+  ],
   [
     "Örnek tarih hesabı nasıl yapılır?",
     "Başlangıç dahil sayılır. Pazar ve tatiller atlanır. Cumartesi için formdaki seçim uygulanır.",
+  ],
+  [
+    "Stajın zorunlu olduğunu firmaya nasıl belgelendiririm?",
+    "Staj zorunluluk belgesi dosyasını indirip firmaya iletebilirsiniz.",
+  ],
+  [
+    "Staj kurallarını nereden okuyabilirim?",
+    "Staj yönergesi genel esasları, staj el kitabı ise bölümde izlenecek adımları açıklar.",
+  ],
+  [
+    "Staj defteri şablonlarını nereden indirebilirim?",
+    "Staj defteri kapağı ve staj defteri iç sayfaları dosyalarını ayrı ayrı indirin.",
+  ],
+  [
+    "Dönem içi staj ile yaz stajı için hangi formu kullanırım?",
+    "Dönem içinde EK-1A, yaz döneminde EK-1 kullanılır. Bu panel yalnız yaz stajını denetler.",
+  ],
+  [
+    "Staj bürosuna sigortayla ilgili nasıl ulaşabilirim?",
+    "Bölümün staj sayfasında sigorta işlemleri için mfstaj@balikesir.edu.tr adresi belirtiliyor.",
   ],
 ];

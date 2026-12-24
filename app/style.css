@@ -450,3 +450,170 @@ th {
   border-bottom: 1px solid #dde7df;
   white-space: nowrap;
 }
+.messenger {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+.chat.messenger {
+  width: min(425px, 92vw);
+  height: min(650px, calc(100dvh - 108px));
+  max-height: none;
+  bottom: 67px;
+  overflow: hidden;
+}
+.fullChat {
+  max-width: 900px;
+  margin: 24px auto;
+}
+.threadPicker,
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.threadPicker select {
+  min-width: 0;
+  flex: 1;
+}
+.threadPicker button,
+.composer button,
+.review button,
+.messenger .light {
+  padding: 10px 13px;
+  white-space: nowrap;
+}
+.messenger small {
+  color: #47655a;
+  line-height: 1.45;
+}
+.chatLog {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  border-radius: 13px;
+  padding: 12px;
+  background: #f3f7f3;
+}
+.fullChat .chatLog {
+  flex: none;
+  max-height: 62dvh;
+  min-height: 260px;
+}
+.studentLine,
+.assistantLine {
+  border-radius: 16px;
+  padding: 12px 14px;
+  max-width: 91%;
+  width: fit-content;
+  margin: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.studentLine {
+  margin-left: auto;
+  border-bottom-right-radius: 3px;
+  background: #155746;
+  color: white;
+}
+.assistantLine {
+  background: white;
+  border: 1px solid #dee8e1;
+  border-bottom-left-radius: 3px;
+}
+.assistantLine small,
+.assistantLine b {
+  display: block;
+  font-size: 12px;
+}
+.assistantLine small {
+  margin-top: 8px;
+}
+.assistantLine .wrong,
+.assistantLine .pending {
+  color: #954416;
+}
+.assistantLine .corrected,
+.assistantLine .confirmed,
+.assistantLine .answered {
+  color: #146940;
+  font-weight: 700;
+}
+.messenger textarea {
+  font: inherit;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #cbdad1;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  max-height: 24vh;
+}
+.composer textarea {
+  resize: none;
+  font-size: 16px;
+}
+.review {
+  padding: 0 0 20px;
+  border-bottom: 1px solid #cedcd0;
+  margin-bottom: 18px;
+}
+.review label {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.review form {
+  margin-top: 10px;
+}
+.messenger .starter button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.messenger button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.messenger .history {
+  font-size: 14px;
+  color: #805239;
+}
+.messenger .history summary {
+  padding: 4px 0;
+  color: inherit;
+}
+.messenger .history s {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .chat.messenger {
+    padding: 12px;
+    bottom: 60px;
+  }
+  .review .row {
+    gap: 5px;
+  }
+  .messenger .review button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .messenger small {
+    font-size: 11px;
+  }
+  .messenger h3 {
+    font-size: 17px;
+  }
+}
+a[download]:not(.doc) {
+  display: inline-block;
+  max-width: 100%;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  scroll-margin-block: 100px;
+}

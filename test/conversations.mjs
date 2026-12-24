@@ -1,0 +1,132 @@
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const base = "http://127.0.0.1:33222";
+const server = spawn(
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    "33222",
+  ],
+  {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      STAJ_DB: ":memory:",
+      OPENAI_API_KEY: "",
+      SMTP_URL: "",
+      TELEGRAM_BOT_TOKEN: "",
+    },
+  },
+);
+let browser;
+try {
+  browser = await chromium.launch({ channel: "chrome" });
+  const user = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const admin = await browser.newPage({
+    viewport: { width: 1280, height: 914 },
+  });
+  for (const p of [user, admin]) {
+    p.setDefaultTimeout(10000);
+    p.on("pageerror", (e) => console.error(e.message));
+    await p.goto(base, { waitUntil: "networkidle" });
+  }
+  await admin.screenshot({ path: "docs/merkez.png" });
+  await user.screenshot({ path: "docs/mobil.png" });
+  const docs = user.locator("#evrak a.doc");
+  assert.equal(await docs.count(), 10);
+  const paths = new Map();
+  for (const a of await docs.all()) {
+    const [file] = await Promise.all([
+      user.waitForEvent("download"),
+      a.click(),
+    ]);
+    const orig = readFileSync("belgeler/" + file.suggestedFilename());
+    assert.ok(orig.equals(readFileSync(await file.path())));
+    paths.set(await a.getAttribute("href"), orig);
+  }
+  const sss = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await sss.goto(base, { waitUntil: "networkidle" });
+  sss.on("console", (m) => console.log("chrome", m.text()));
+  const faq = sss
+    .locator("article")
+    .filter({ hasText: "Sıkça sorulan sorular" });
+  const links = new Set();
+  for (const item of await faq.locator("details").all()) {
+    await item.evaluate((el) => (el.open = true));
+    for (const a of await item.locator("p a").all()) {
+      const href = await a.getAttribute("href");
+      if (links.has(href)) continue;
+      console.log("SSS", href);
+      await a.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      const [f] = await Promise.all([
+        sss.waitForEvent("download", { timeout: 8000 }),
+        a.click(),
+      ]);
+      assert.ok(paths.get(href).equals(readFileSync(await f.path())));
+      links.add(href);
+    }
+  }
+  assert.equal(links.size, 10);
+  console.log("20 indirme aynı kaynaklarla eşleşti.");
+  async function login(p, name, pass) {
+    await p.getByRole("button", { name: "Giriş yap ↗" }).click();
+    await p.locator("input[name=email]").fill(name + "@example.test");
+    await p.locator("input[name=password]").fill(pass);
+    await p.locator("main form button").first().click();
+    await p.getByRole("button", { name: "Çıkış" }).waitFor();
+  }
+  await login(user, "ogrenci1", "Demo-1");
+  await login(admin, "hoca", "Demo-hoca");
+  await user.screenshot({ path: "docs/ogrenci.png" });
+  await admin.screenshot({ path: "docs/komisyon.png" });
+  await user.locator(".bubble").click();
+  const input = user.getByLabel("Mesaj", { exact: true });
+  const ask = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await ask("Ücretli staj için hangi belgeler gerekli?");
+  await user.locator(".chatLog a").first().waitFor();
+  await ask("Peki ücretsiz?");
+  await user.locator(".chatLog .pair").nth(1).waitFor();
+  await user.screenshot({ path: "docs/sohbet.png" });
+  await admin.getByRole("button", { name: "Yazışmalar", exact: true }).click();
+  const reviews = admin.locator(".review");
+  await reviews.nth(1).waitFor({ timeout: 17000 });
+  await reviews.first().getByText("Doğru ✓").click();
+  await admin.locator(".confirmed").waitFor();
+  await reviews.nth(1).getByText("Yanlış", { exact: true }).click();
+  await admin.locator(".wrong").waitFor();
+  await user.locator(".wrong").waitFor();
+  await reviews.nth(1).getByText("Yanıtla", { exact: true }).click();
+  await admin
+    .locator("textarea[name=note]")
+    .fill("Ücretsiz stajda EK-1 ve EK-3 gerekir.");
+  await admin.getByText("Kaydet ve öğrenciye bildir").click();
+  await user.locator(".corrected").waitFor();
+  await admin.screenshot({ path: "docs/yazismalar.png" });
+  await user.reload({ waitUntil: "networkidle" });
+  await loginIfNeeded();
+  async function loginIfNeeded() {
+    if (await user.getByRole("button", { name: "Giriş yap ↗" }).isVisible())
+      await login(user, "ogrenci1", "Demo-1");
+  }
+  await user.getByRole("button", { name: "Sohbetler" }).click();
+  await user.locator(".corrected").waitFor();
+  await user.getByRole("button", { name: "Bildirimler" }).click();
+  assert.match(await user.locator("main").innerText(), /Komisyon güncelledi/);
+  console.log(
+    "İki ayrı hesapta sohbet, düzeltme, onay, geçmiş ve bildirim doğrulandı.",
+  );
+} finally {
+  await browser?.close();
+  server.kill("SIGTERM");
+}

@@ -21,7 +21,7 @@ const app = spawn(
     env: {
       ...process.env,
       STAJ_DB: join(dir, "test.sqlite"),
-      SMTP_URL: "",
+      SMTP_URL: "",OPENAI_API_KEY:"",
       TELEGRAM_BOT_TOKEN: "",
     },
   },
@@ -162,7 +162,7 @@ try {
   assert.equal((await read()).status, 403);
   assert.match(
     (await (await post(s, "ask", { note: "IMEI nedir?" })).json()).answer,
-    /dışındadır/,
+    /Lütfen stajla ilgili bir soru sorun/,
   );
   const note = "Staj helikopterde yapılır mı?";
   await post(s, "ask", { note });

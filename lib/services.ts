@@ -70,9 +70,91 @@ const words = (s: string) => [
       .map((w) => w.slice(0, 5)),
   ),
 ];
+export const outsideReply = "Lütfen stajla ilgili bir soru sorun.";
+export function internshipTopic(text: string) {
+  return /staj|defter|sicil|ek ?[123]|sigorta|sgk|basvuru|komisyon|excel|imza|cumartesi|firma|kase|evrak|belge|danisman|ucret|is gunu|isyeri|is yeri|isveren|mesai|calis|muhendis|teslim|yukle|zorunlu|buro|dilekce|devamsiz|muaf|mulakat|yonerge|form|okul|fakulte|ogrenci|universite|rapor|onay|izin|tatil|kurum|sirket|bolum|suresi|donem/.test(
+    normalize(text),
+  );
+}
+export function clearlyUnrelated(text: string) {
+  const key = normalize(text).replace(/\s+/g, " ");
+  if (/^\s*\d+\s*[+*×÷/-]\s*\d+\s*(?:kaç|nedir|=)?[? ]*$/iu.test(text))
+    return true;
+  if (/\b(?:staj disi|stajla ilgisiz|stajla alakasiz)\b/.test(key)) return true;
+  if (internshipTopic(key)) return false;
+  return /\b(imei|hava (?:durumu|nasil|kac derece)|yagmur yag|futbol|galatasaray|fenerbahce|besiktas mac|mac (?:skoru|sonucu|kac|ne zaman)|burc yorum|fal bak|kripto para|bitcoin|dolar (?:kuru|kac)|euro kac|altin kac|(?:film|dizi|kitap|oyun|muzik) oner|sarki (?:soyle|yaz)|(?:fikra|masal|espri) anlat|(?:siir|hikaye|kod) yaz|(?:yemek|pizza|kek|makarna|menemen|pasta|corba) (?:tarifi|nasil)|bugun ne yesem|(?:baskenti|cumhurbaskani) (?:neresi|kim|ne)|kac yasindasin|en sevdigin renk)/.test(
+    key,
+  );
+}
+export function asksForStart(text: string) {
+  const key = normalize(text);
+  return (
+    /\ben erken\b.*(?:basla|staj)|(?:staj|basla).*\ben erken\b|(?:ne zaman|hangi (?:gun|tarih)\w*) (?:staj\w* )?basla|baslangic tarihi\w* (?:ne zaman|hangi)|(?:ilk is gunu|staj takvimi)\b/.test(
+      key,
+    ) && !/basvuru|gecik|kacir|gonderme|gec(ti|mis)|yetisme/.test(key)
+  );
+}
+
+export function lateApplication(text: string, previous = "") {
+  const clean = (s: string) =>
+    normalize(s)
+      .replace(/\bba[is]vur|\bbasur/g, "basvur")
+      .replace(/tatrih|tairh|trih/g, "tarih");
+  const key = clean(text),
+    prior = clean(previous);
+  const late = (s: string) =>
+    !/\b(?:gecti|doldu|bitti|kapandi|gecmis) mi\b|gecmis basvuru|basvuru gecmisi/.test(
+      s,
+    ) &&
+    /\b(?:gecti(?:$| |yse)|gecmis(?:$| |se)|kacir|yetisemed|yetistiremed|geciktim|doldu|dolmus|kapandi|kapanmis|sona erdi|suresi bitti|basvuru\w* bitti|gec basvur|gec kald)/.test(
+      s,
+    );
+  const application = (s: string) =>
+    /basvur|son (?:gun|tarih)|kayit suresi|(?:evrak|belge).*?(?:sure|tarih|teslim)/.test(
+      s,
+    );
+  if (
+    /defter|sicil|itiraz|sinav|mezuniyet/.test(key) &&
+    !key.includes("basvur")
+  )
+    return "";
+  const follow =
+    /^(?:peki |simdi |o zaman |yani )?(?:nasil basvur|ne yap|kime yaz|ne yaz|hala basvur|basvurabilir|nereye basvur)/.test(
+      key,
+    );
+  if (
+    !(
+      late(key) &&
+      (application(key) ||
+        (application(prior) && /tarih|sure|son gun/.test(key)))
+    ) &&
+    !(follow && late(prior) && application(prior))
+  )
+    return "";
+  const delayed =
+    /gonderme|gelme|yollama|iletme|vermedi|ulasma|bekliyor|gonderileme/.test(
+      key + " " + prior,
+    );
+  const reason = delayed
+    ? "İşyerinden beklediğim belgeler zamanında ulaşmadığı için başvuru süresini kaçırdım."
+    : "Staj başvuru süresini kaçırdım.";
+  return (
+    "Başvuru süresi geçtiyse ilk adım, bölümün staj komisyonuna bugün yazıp geç başvuru kabul edilip edilmediğini sormak. Rehberde otomatik bir ek süre belirtilmiyor." +
+    (delayed
+      ? " Belgeleri beklemeden komisyona yaz. İşyerinden de belgeleri ne zaman gönderebileceğini yazılı olarak iste."
+      : "") +
+    "\n\nPlanladığın başlangıç tarihini ve varsa eksik belgeleri belirt. Yaz stajında belgelerin normalde başlangıçtan en az 20 takvim günü önce yüklenmesi gerekiyor. Geç başvuru mümkün değilse, başlangıcı erteleyerek yeniden başvurup başvuramayacağını sor." +
+    "\n\nKomisyona şöyle yazabilirsin\n“Merhaba, " +
+    reason +
+    " Planladığım başlangıç tarihi [tarih]. Geç başvuru yapabilir miyim? Mümkünse belgelerimi hangi yolla iletmeliyim? Mümkün değilse başlangıç tarihini değiştirerek yeniden başvurabilir miyim?”" +
+    "\n\nNormal teslim süresi · EK-1 md. 21"
+  );
+}
+
 export function retrieve(q: string, prior: string[][] = []) {
   const key = normalize(q),
     tokens = words(q);
+  if (clearlyUnrelated(q)) return outsideReply;
   const exact = prior.find(([a]) => normalize(a) === key);
   if (exact) return exact[1] + " · Komisyon";
   const rule = key.match(/(?:madde|kural|md)\s*(\d+)/);
@@ -82,13 +164,10 @@ export function retrieve(q: string, prior: string[][] = []) {
     if (rule[1] === "23" || rule[1] === "24")
       return "23 iptal edildi, 24 belge türü denetimiyle birleştirildi. · EK-1 md. 0";
   }
-  if (/imei|yemek tarifi|futbol|hava durumu/.test(key))
-    return "Bu konu staj kapsamı dışındadır.";
   const date = key.match(/\b(202\d)\b/);
-  if (
-    /staj|basla|bitis/.test(key) &&
-    /erken|zaman basla|tarih|baslayabil/.test(key)
-  ) {
+  const late = lateApplication(q);
+  if (late) return late;
+  if (asksForStart(key)) {
     if (!date)
       return "Hangi yaz dönemi için soruyorsunuz? Örneğin “2026 stajına en erken ne zaman başlayabilirim?”";
     const year = +date[1],
@@ -165,37 +244,6 @@ export function retrieve(q: string, prior: string[][] = []) {
       answer = a + " · " + src;
     }
   }
-  return (
-    answer ||
-    (/staj|defter|sicil|ek ?[12]|sigorta|basvuru|komisyon|excel|imza|cumartesi|firma|kase|evrak|belge|danisman/.test(
-      key,
-    )
-      ? ""
-      : "Bu konu staj kapsamı dışındadır.")
-  );
-}
-export function ask(q: string, owner: number) {
-  const answer = retrieve(
-    q,
-    all(
-      "SELECT question,answer FROM questions WHERE verified=1 ORDER BY id DESC LIMIT 500",
-    ).map((r) => [String(r.question), String(r.answer)]),
-  );
-  if (answer.includes("kapsamı dışındadır")) return answer;
-  if (owner) {
-    run(
-      "INSERT INTO questions(owner,question,answer) VALUES(?,?,?)",
-      owner,
-      q,
-      answer,
-    );
-    if (!answer)
-      run("INSERT INTO notes(owner,message) VALUES(1,?)", "Yeni soru · " + q);
-  }
-  return (
-    answer ||
-    (owner
-      ? "Yanıt bulunamadı. Komisyona iletildi."
-      : "Yanıt bulunamadı. Komisyona iletmek için öğrenci girişi yapın.")
-  );
+  if (answer) return answer;
+  return "";
 }

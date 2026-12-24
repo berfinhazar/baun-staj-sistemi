@@ -154,12 +154,18 @@ export async function inspect(
       }
     } else if (["jpg", "jpeg"].includes(ext)) image = data.toString("base64");
     else if (ext === "docx") {
-      const xml = unzipSync(data, {
+      const content = unzipSync(data, {
         filter: (f) =>
-          f.name === "word/document.xml" && f.originalSize < 1500000,
-      })["word/document.xml"];
+          ["word/document.xml", "word/header1.xml"].includes(f.name) &&
+          f.originalSize < 1500000,
+      });
+      const xml = content["word/document.xml"];
       if (!xml) throw Error("DOCX");
-      text = strFromU8(xml)
+      text = (
+        strFromU8(content["word/header1.xml"] || new Uint8Array()) +
+        " " +
+        strFromU8(xml)
+      )
         .replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .slice(0, 3400);

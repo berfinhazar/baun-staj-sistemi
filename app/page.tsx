@@ -14,6 +14,10 @@ import {
   labels,
   type Check,
 } from "../lib/rules";
+import { catalog, documentURL } from "../lib/catalog";
+import knowledge from "../lib/knowledge.json";
+import { windows } from "../lib/rules";
+import { Conversation, Documents } from "./Conversation";
 const steps = [
   "Başvuru",
   "Kontrol",
@@ -83,7 +87,12 @@ function upload(kind: string) {
         : ".pdf,.docx,.jpg,.jpeg";
   return (
     <label key={kind}>
-      {kind} · {accept}
+      {kind === "Form"
+        ? "EK-1 · Başvuru formu"
+        : kind === "Excel"
+          ? "EK-3 · Excel"
+          : kind}{" "}
+      · {accept}
       <input name={kind} type="file" required accept={accept} />
     </label>
   );
@@ -98,7 +107,6 @@ export default function Page() {
   });
   const [tab, go] = useState("Bilgi merkezi"),
     [chat, toggle] = useState(false),
-    [answer, say] = useState(""),
     [msg, flash] = useState(""),
     [busy, wait] = useState(false);
   const [paid, pay] = useState(false),
@@ -115,7 +123,7 @@ export default function Page() {
   const finish = calendar(start, sat, days);
   const [opened, open] = useState(0);
   const [link, share] = useState("");
-  const [question, setQuestion] = useState("");
+
   const [channel, setChannel] = useState("");
   const [active, setActive] = useState("");
   const [demo, setDemo] = useState(false);
@@ -130,12 +138,16 @@ export default function Page() {
   }, []);
   useEffect(() => {
     if (!v.user || busy) return;
-    const t = setInterval(() => {
-      if (!document.hidden) refresh().catch(() => {});
-    }, 20000);
+    const t = setInterval(
+      () => {
+        if (!document.hidden) refresh().catch(() => {});
+      },
+      chat || tab === "Sorular" ? 3500 : 12000,
+    );
     return () => clearInterval(t);
-  }, [v.user?.name, busy]);
+  }, [v.user?.name, busy, chat, tab]);
   function nav(t: string) {
+    toggle(false);
     go(t);
     flash("");
     window.scrollTo(0, 0);
@@ -169,15 +181,14 @@ export default function Page() {
       }
       if (action === "share") share(location.origin + "/danisman#" + out.token);
       else if (action === "revoke") share("");
-      else if (action === "ask") say(out.answer);
       else if (action === "logout") {
         nav("Bilgi merkezi");
         change(undefined);
-        say("");
+
         choose([]);
         toggle(false);
         share("");
-        setQuestion("");
+
         setChannel("");
         open(0);
       } else if (
@@ -327,9 +338,18 @@ export default function Page() {
                     <input type="hidden" name="file" value={form.id} />
                     {rules.map((k) => (
                       <label key={k}>
-                        <a href={"/denetim.html#m" + k} target="_blank">
-                          {k} · {labels[k]} ↗
-                        </a>
+                        <details>
+                          <summary>
+                            {k} · {labels[k]}
+                          </summary>
+                          <p>
+                            {
+                              knowledge.find(
+                                (x) => x[2] === "EK-1 md. " + k,
+                              )?.[1]
+                            }
+                          </p>
+                        </details>
                         <select name={"v" + k} required defaultValue="">
                           <option value="">Karar seçin</option>
                           <option value="OK">Doğru</option>
@@ -470,7 +490,7 @@ export default function Page() {
                 className={tab === t ? "current" : "link"}
                 onClick={() => nav(t)}
               >
-                {t}
+                {t === "Sorular" ? (admin ? "Yazışmalar" : "Sohbetler") : t}
               </button>
             ))}
             {v.user ? (
@@ -539,67 +559,61 @@ export default function Page() {
               <article>
                 <h2>Belge merkezi</h2>
                 <p>
-                  Ücretsiz staj için form ve Excel, ücretli staj için ayrıca
-                  Ek-2 gerekir.
+                  Ücretsiz staj için EK-1 ve EK-3 gerekir. Ücretli stajda ayrıca
+                  EK-2 yükleyin.
                 </p>
-                {[0, 8, 9, 10, 11].map((i) => {
-                  const versions =
-                      v.versions?.filter((x) => x.kind === i) || [],
-                    latest = versions[0];
-                  return (
-                    <div key={i}>
-                      <a
-                        className="doc"
-                        href={
-                          latest
-                            ? "/api?version=" + latest.id
-                            : "/api?sample=" + i
-                        }
-                        download
-                      >
-                        {i === 0
-                          ? "EK-1 başvuru formu"
-                          : i === 8
-                            ? "Öğrenci listesi"
-                            : templates[i]}
-                        <small>
-                          {latest
-                            ? "v" +
-                              versions.length +
-                              " · " +
-                              latest.created.slice(0, 10)
-                            : "Örnek · " + (i === 8 ? "XLSX" : "PDF")}{" "}
-                          ↓
-                        </small>
-                      </a>
-                      {admin && !member && (
-                        <details>
-                          <summary>Şablon yönetimi</summary>
-                          {versions.slice(1).map((x) => (
-                            <p key={x.id}>{x.created} · Geçersiz</p>
-                          ))}
-                          <form onSubmit={submit("version", i)}>
-                            {upload(i === 8 ? "Excel" : "Şablon")}
-                            <button>Yeni sürümü yayımla</button>
-                          </form>
-                        </details>
-                      )}
-                    </div>
-                  );
-                })}
-                <details>
-                  <summary>10 deneme belgesi</summary>
-                  {[0, 1, 2, 3, 4, 5, 6, 7, 12, 13].map((i) => (
-                    <a
-                      className="doc"
-                      key={i}
-                      href={"/api?sample=" + i}
-                      download
-                    >
-                      {templates[i]} ↓
-                    </a>
-                  ))}
-                </details>
+                {catalog.map(
+                  ({ id: i, title, file, date: updated, revision }) => {
+                    const versions =
+                        v.versions?.filter((x) => x.kind === i) || [],
+                      latest = versions[0];
+                    const ext = (
+                      latest?.ext || file.split(".").pop()!
+                    ).toUpperCase();
+                    return (
+                      <div key={i}>
+                        <a className="doc" href={documentURL(i)} download>
+                          {title}
+                          <small>
+                            {ext} ·{" "}
+                            {latest
+                              ? "v" +
+                                versions.length +
+                                " · " +
+                                date(latest.created.slice(0, 10))
+                              : (revision ? "Rev. " + revision + " · " : "") +
+                                updated}{" "}
+                            ↓
+                          </small>
+                        </a>
+                        {admin && !member && (
+                          <details>
+                            <summary>Şablon yönetimi</summary>
+                            {versions.slice(1).map((x) => (
+                              <p key={x.id}>{x.created} · Geçersiz</p>
+                            ))}
+                            <form onSubmit={submit("version", i)}>
+                              {upload(i === 8 ? "Excel" : "Şablon")}
+                              <button>Yeni sürümü yayımla</button>
+                            </form>
+                          </details>
+                        )}
+                      </div>
+                    );
+                  },
+                )}
+                <p>
+                  <a target="_blank" href="https://ceng.balikesir.edu.tr/staj">
+                    Bölümün staj sayfası ↗
+                  </a>{" "}
+                  ·{" "}
+                  <a
+                    target="_blank"
+                    href="https://kalite.balikesir.edu.tr/formlar"
+                  >
+                    Kalite formları ↗
+                  </a>
+                </p>
               </article>
               <article>
                 <h2>Tarih hesaplayıcı</h2>
@@ -643,9 +657,26 @@ export default function Page() {
                     </p>
                   )}
                 </div>
-                <a href="/denetim.html#takvim" target="_blank">
-                  Takvim ve tatiller ↗
-                </a>
+                <details>
+                  <summary>Takvim ve tatiller</summary>
+                  {Object.entries(windows).map(([year, [from, to]]) => (
+                    <p key={year}>
+                      {year} · {date(from)} –{" "}
+                      {to ? date(to) : "Güz başlangıcı bekleniyor"}
+                    </p>
+                  ))}
+                  <p>
+                    Pazar günleri, 15 Temmuz, 30 Ağustos ve Kurban Bayramı
+                    günleri hesaptan düşülür. Cumartesi çalışması için formdaki
+                    seçimi ve komisyon onayını dikkate alın.
+                  </p>
+                  <a
+                    target="_blank"
+                    href="https://oidb.balikesir.edu.tr/akademik-takvim"
+                  >
+                    Akademik takvim ↗
+                  </a>
+                </details>
               </article>
             </div>
             <article>
@@ -657,23 +688,14 @@ export default function Page() {
                 komisyona teslim et.
               </p>
               <div className="row">
-                <a target="_blank" href="/denetim.html">
-                  25 denetim kuralı ↗
+                <a download href={documentURL(16)}>
+                  Staj yönergesi ↓
+                </a>
+                <a download href={documentURL(17)}>
+                  Staj el kitabı ↓
                 </a>
                 <a target="_blank" href="https://ceng.balikesir.edu.tr/staj">
                   Bölüm ve iletişim ↗
-                </a>
-                <a
-                  target="_blank"
-                  href="https://baunwebapi.balikesir.edu.tr/uploads/1737451478850.pdf"
-                >
-                  Staj yönergesi ↗
-                </a>
-                <a
-                  target="_blank"
-                  href="https://kalite.balikesir.edu.tr/formlar"
-                >
-                  Resmî formlar ↗
                 </a>
               </div>
               <details>
@@ -696,15 +718,19 @@ export default function Page() {
                 onChange={(e) => find(e.target.value)}
               />
               {faq
-                .filter(([q]) =>
-                  q
+                .filter(([q, a]) =>
+                  (q + " " + a)
                     .toLocaleLowerCase("tr")
                     .includes(search.toLocaleLowerCase("tr")),
                 )
                 .map(([q, a]) => (
                   <details key={q}>
-                    <summary>{q}</summary>
-                    <p>{a}</p>
+                    <summary>
+                      <Documents text={q} />
+                    </summary>
+                    <p>
+                      <Documents text={a} />
+                    </p>
                   </details>
                 ))}
             </article>
@@ -907,23 +933,47 @@ export default function Page() {
                 Eğitim senaryosu · örnek okuma ve sabit teslim tarihi
               </label>
               {demo ? (
-                <label>
-                  Deneme belgesi
-                  <select
-                    value={example}
-                    onChange={(e) => chooseExample(+e.target.value)}
-                  >
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 12, 13].map((i) => (
-                      <option key={i} value={i}>
-                        {templates[i]}
-                      </option>
-                    ))}
-                  </select>
-                  Örnek EK-1 ve Excel otomatik eklenir. Bu testte yalnızca örnek
-                  form değerlendirilir.
-                </label>
+                <>
+                  {" "}
+                  <label>
+                    Deneme belgesi
+                    <select
+                      value={example}
+                      onChange={(e) => chooseExample(+e.target.value)}
+                    >
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 12, 13].map((i) => (
+                        <option key={i} value={i}>
+                          {templates[i]}
+                        </option>
+                      ))}
+                    </select>
+                    Örnek EK-1 ve Excel otomatik eklenir. Bu testte yalnızca
+                    örnek form değerlendirilir.
+                  </label>
+                  <div className="row">
+                    <a download href={"/api?sample=" + example}>
+                      Test formu ↓
+                    </a>
+                    <a download href="/api?sample=8">
+                      Test Excel’i ↓
+                    </a>
+                    <a download href="/api?sample=10">
+                      Test defteri ↓
+                    </a>
+                  </div>
+                </>
               ) : (
                 <>
+                  <p>
+                    <Documents
+                      text={
+                        paid
+                          ? "EK-1, EK-3 Excel tablosu ve EK-2"
+                          : "EK-1 ve EK-3 Excel tablosu"
+                      }
+                    />{" "}
+                    dosyalarını indirip doldurun.
+                  </p>
                   {upload("Form")}
                   {upload("Excel")}
                 </>
@@ -937,7 +987,14 @@ export default function Page() {
           <article>
             <h2>Bildirimler</h2>
             {v.notes.map((n, i) => (
-              <p key={i}>{n}</p>
+              <p key={i}>
+                {n}{" "}
+                {/yanıt|soru/i.test(n) && (
+                  <button className="light" onClick={() => nav("Sorular")}>
+                    Yazışmaları aç
+                  </button>
+                )}
+              </p>
             ))}
             {!v.notes.length && "Yeni bildirim yok."}
           </article>
@@ -997,66 +1054,36 @@ export default function Page() {
             </button>
           </article>
         )}
-        {tab === "Sorular" && (
-          <>
-            <h2>Sorular</h2>
-            {!v.questions.length && <p>Henüz soru yok.</p>}
-            {v.questions.map((q) => (
-              <article key={q.id}>
-                <h3>{q.question}</h3>
-                <p>
-                  {q.answer || "Yanıt bekliyor"} {q.verified ? "✓" : ""}
-                </p>
-                {admin && (
-                  <form className="row" onSubmit={submit("answer", q.id)}>
-                    <input
-                      name="note"
-                      placeholder="Yanıt yaz veya düzelt"
-                      required={!q.answer}
-                    />
-                    <button>Yanıtla / doğrula</button>
-                  </form>
-                )}
-              </article>
-            ))}
-          </>
+        {tab === "Sorular" && v.user && !member && (
+          <Conversation key={v.user.name} v={v} refresh={refresh} />
         )}
         <footer>
           Staj Merkezi · Eğitim prototipi · Yalnızca sentetik veri kullanın.
         </footer>
       </main>
-      {chat && (
-        <article className="chat">
-          <h3>Staj asistanı</h3>
-          <p>
-            {answer || "Staj süresi, belgeler veya tarihler hakkında sorun."}
-          </p>
-          {answer.includes("EK-1 md.") && (
-            <a target="_blank" href="/denetim.html#kurallar">
-              Denetim belgesini aç ↗
-            </a>
-          )}
-          <form onSubmit={submit("ask")}>
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              name="note"
-              list="faq"
-              required
-              placeholder="Sorunuzu yazın"
+      {!member && tab !== "Sorular" && (
+        <>
+          <div hidden={!chat}>
+            <Conversation
+              key={v.user?.name || "guest"}
+              v={v}
+              refresh={refresh}
+              compact
+              close={() => toggle(false)}
             />
-            <datalist id="faq">
-              {faq.map(([q]) => (
-                <option value={q} key={q} />
-              ))}
-            </datalist>
-            <button>Gönder →</button>
-          </form>
-        </article>
+          </div>
+          <button
+            className="bubble"
+            onClick={() => (admin ? nav("Sorular") : toggle(!chat))}
+          >
+            {admin
+              ? "Öğrenci yazışmaları"
+              : chat
+                ? "Kapat ×"
+                : "✧ Staj asistanı"}
+          </button>
+        </>
       )}
-      <button className="bubble" onClick={() => toggle(!chat)}>
-        {chat ? "Kapat ×" : "✧  Staj asistanı"}
-      </button>
     </>
   );
 }

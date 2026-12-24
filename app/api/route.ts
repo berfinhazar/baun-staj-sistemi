@@ -1,3 +1,6 @@
+import { readFile as readDocument } from "node:fs/promises";
+import path from "node:path";
+import { catalog } from "../../lib/catalog";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -7,7 +10,8 @@ import { type RecordRow, type Stage } from "../../lib/shared";
 
 import { inspect, notebook } from "../../lib/vision";
 import { ids, compare, parseDate } from "../../lib/rules";
-import { ask, flush, smtp, telegram } from "../../lib/services";
+import { chatReply, review, chatModel } from "../../lib/chat";
+import { flush, smtp, telegram } from "../../lib/services";
 import { after } from "next/server";
 export const runtime = "nodejs";
 const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
@@ -43,6 +47,34 @@ function download(data: Uint8Array, ext: string, name: string) {
 export async function GET(req: NextRequest) {
   await ready;
   const q = req.nextUrl.searchParams;
+  if (q.has("document")) {
+    const item = catalog.find((d) => String(d.id) === q.get("document"));
+    if (!item) return fail("Belge bulunamadı.", 404);
+    const latest = one(
+      "SELECT data,ext FROM versions WHERE kind=? ORDER BY id DESC LIMIT 1",
+      item.id,
+    );
+    const ext = latest ? String(latest.ext) : item.file.split(".").pop()!;
+    const mime: Record<string, string> = {
+      pdf: "application/pdf",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+    };
+    const bytes = latest
+      ? (latest.data as Uint8Array)
+      : await readDocument(path.join(process.cwd(), "belgeler", item.file));
+    const filename = item.file.replace(/\.[^.]+$/, "." + ext);
+    return new Response(new Uint8Array(bytes), {
+      headers: {
+        "Content-Type": mime[ext] || "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="' + filename + '"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
   if (q.has("sample")) {
     const i = Number(q.get("sample")),
       file = (await samples)[i];
@@ -175,6 +207,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       versions,
+      chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
       pref,
       mail: !!(process.env.SMTP_URL && process.env.MAIL_FROM),
       bot: !!process.env.TELEGRAM_BOT_TOKEN,
@@ -183,7 +216,7 @@ export async function GET(req: NextRequest) {
       rows,
       address: office ? one("SELECT address FROM settings")?.address : "",
       questions: all(
-        "SELECT id,question,answer,verified FROM questions WHERE ? OR owner=? ORDER BY id DESC",
+        `SELECT q.*,u.name AS student,u.no AS studentNo FROM questions q JOIN users u ON q.owner=u.id WHERE ? OR q.owner=? ORDER BY q.id DESC`,
         Number(office),
         u.id,
       ),
@@ -251,7 +284,10 @@ export async function POST(req: NextRequest) {
     const get = (k: string) => String(form.get(k) || "").trim();
     const action = get("action"),
       id = Number(get("id")),
-      note = get("note").slice(0, 600);
+      note = get("note").slice(
+        0,
+        ["answer", "edit"].includes(action) ? 4000 : 600,
+      );
     const success = NextResponse.json({ ok: true });
     if (action === "login") {
       const u = one("SELECT * FROM users WHERE email=?", get("email"));
@@ -279,10 +315,12 @@ export async function POST(req: NextRequest) {
       return success;
     }
     const u = user(req);
-    if (action === "ask" && note)
-      return NextResponse.json({
-        answer: ask(note, u && !u.admin ? Number(u.id) : 0),
-      });
+    if (action === "ask") {
+      if (!note) return fail("Bir soru yazın.");
+      return NextResponse.json(
+        await chatReply(note, u && !u.admin ? Number(u.id) : 0, get("thread")),
+      );
+    }
     if (!u) return fail("Tekrar giriş yapın.", 401);
     if (action === "share" && u.admin === 1) {
       run("DELETE FROM advisor");
@@ -321,7 +359,11 @@ export async function POST(req: NextRequest) {
       return success;
     }
     if (u.admin === 2) return fail();
-    if (action === "version" && u.admin && [0, 8, 9, 10, 11].includes(id)) {
+    if (
+      action === "version" &&
+      u.admin &&
+      catalog.some((item) => item.id === id)
+    ) {
       const d = await readFile(form, id === 8 ? "Excel" : "Şablon");
       run(
         "INSERT INTO versions(kind,ext,data) VALUES(?,?,?)",
@@ -526,20 +568,13 @@ export async function POST(req: NextRequest) {
         return success;
       });
     }
-    if (u.admin && action === "answer") {
-      const q = one("SELECT * FROM questions WHERE id=?", id);
-      if (!q || !(note || q.answer)) return fail();
-      run(
-        "UPDATE questions SET verified=1,answer=? WHERE id=?",
-        note || q.answer,
-        id,
-      );
-      run(
-        "INSERT INTO notes(owner,message) VALUES(?,?)",
-        q.owner,
-        note ? "Sorunuz cevaplandı." : "Size verilen yanıt doğrudur.",
-      );
-      return success;
+    if (
+      u.admin === 1 &&
+      ["answer", "confirm", "wrong", "edit"].includes(action)
+    ) {
+      return review(id, action, note, get("shared") === "on", get("version"))
+        ? success
+        : fail("Yanıtı kontrol edin. Değişmiş bir kaydı tekrar açın.");
     }
     if (action === "summarize" && u.admin) {
       const f = one(

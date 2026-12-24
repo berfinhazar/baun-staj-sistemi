@@ -41,6 +41,29 @@ CREATE TRIGGER IF NOT EXISTS queue AFTER INSERT ON notes BEGIN
  INSERT INTO outbox(note,channel,state) SELECT NEW.id,channel,'pending' FROM preferences WHERE owner=NEW.owner AND channel!='WEB';
 END;
 INSERT OR IGNORE INTO settings VALUES(1,'buro@example.test');`);
+atomic(() => {
+  const existing = new Set(
+    all("PRAGMA table_info(questions)").map((x) => x.name),
+  );
+  const columns = {
+    thread: "TEXT DEFAULT ''",
+    origin: "TEXT DEFAULT 'Yerel rehber'",
+    created: "TEXT",
+    updated: "TEXT",
+    original: "TEXT DEFAULT ''",
+    status: "TEXT DEFAULT 'open'",
+    shared: "INTEGER DEFAULT 0",
+    version: "INTEGER DEFAULT 0",
+  };
+  for (const [field, type] of Object.entries(columns)) {
+    if (!existing.has(field))
+      db.exec("ALTER TABLE questions ADD COLUMN " + field + " " + type);
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY,question_id INTEGER,previous TEXT,current TEXT,decision TEXT,at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE IF NOT EXISTS chat_budget(owner INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE INDEX IF NOT EXISTS questions_by_owner ON questions(owner,thread,id);
+ UPDATE questions SET thread='archive-'||owner,original=answer,status=CASE WHEN verified=1 THEN 'confirmed' WHEN answer='' THEN 'pending' ELSE 'open' END WHERE thread='';`);
+});
 export function advance(id: number, status: Stage, note = "") {
   run("UPDATE apps SET status=? WHERE id=?", status, id);
   const message =

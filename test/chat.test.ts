@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+process.env.STAJ_DB = ":memory:";
+process.env.OPENAI_API_KEY = "";
+const { ready, all, one } = await import("../lib/db");
+const { chatReply, review, grounded } = await import("../lib/chat");
+const { catalog, documentParts } = await import("../lib/catalog");
+const { faq } = await import("../lib/shared");
+await ready;
+test("Öğrenci sohbetinde bağlam, komisyon onayı ve düzeltme", async () => {
+  const a = await chatReply("Ücretli staj için hangi belgeler gerekli?", 2, "");
+  assert.match(a.answer, /EK-2/);
+  const b = await chatReply("Peki ücretsiz?", 2, a.thread);
+  assert.equal(b.thread, a.thread);
+  assert.doesNotMatch(b.answer, /EK-2/);
+  assert.notEqual((await chatReply("Merhaba", 3, a.thread)).thread, a.thread);
+  const q = all("SELECT id FROM questions WHERE owner=2 ORDER BY id");
+  const first = Number(q[0].id),
+    second = Number(q[1].id);
+  assert.ok(review(first, "confirm", "", false, "0"));
+  assert.equal(review(first, "wrong", "", false, "0"), false);
+  assert.ok(review(second, "wrong", "", false, "0"));
+  assert.equal(
+    one("SELECT answer FROM questions WHERE id=?", second)?.answer,
+    "",
+  );
+  assert.ok(review(second, "edit", "Örnek düzeltme", false, "1"));
+  assert.equal(
+    one("SELECT original FROM questions WHERE id=?", second)?.original,
+    b.answer,
+  );
+  assert.equal(
+    one("SELECT status FROM questions WHERE id=?", second)?.status,
+    "corrected",
+  );
+  const notes = all("SELECT message FROM notes WHERE owner=2")
+    .map((n) => n.message)
+    .join(" ");
+  assert.match(notes, /doğruladı/);
+  assert.match(notes, /yanlış olarak/);
+  assert.match(notes, /güncelledi/);
+  assert.doesNotMatch(
+    (await chatReply("Peki ücretsiz?", 3, "")).answer,
+    /Örnek düzeltme/,
+  );
+});
+test("OpenAI isteği sınırlı, kimlik ve dosya iletimi yok", async () => {
+  process.env.OPENAI_API_KEY = "unit-test-only";
+  let calls = 0;
+  const answer = await grounded(
+    "Staj defterini nasıl hazırlayayım?",
+    "",
+    [],
+    async (url, opts) => {
+      calls++;
+      assert.equal(url, "https://api.openai.com/v1/responses");
+      const body = JSON.parse(String(opts?.body));
+      assert.equal(body.max_output_tokens, 560);
+      assert.equal(body.reasoning.effort, "none");
+      assert.equal(body.store, false);
+      assert.ok(JSON.parse(body.input).kaynak.length <= 6);
+      return Response.json({
+        status: "completed",
+        output: [
+          {
+            type: "message",
+            content: [{ type: "output_text", text: "1 Defterinizi tarayın." }],
+          },
+        ],
+      });
+    },
+  );
+  assert.match(answer, /Defterinizi/);
+  assert.equal(calls, 1);
+  assert.equal(
+    await grounded("Staj 12345678901", "", [], async () => {
+      calls++;
+      return Response.json({});
+    }),
+    "",
+  );
+  assert.equal(calls, 1);
+  process.env.OPENAI_API_KEY = "";
+});
+test("SSS on resmî indirmenin tamamına bağlı", () => {
+  const linked = faq.flatMap(([, a]) => documentParts(a).map((p) => p.id));
+  for (const doc of catalog) assert.ok(linked.includes(doc.id), doc.title);
+});
+test("Kısa sorularda kaynak aranır, belirsiz soru açıklığa kavuşturulur", async () => {
+  const a = await chatReply("Defter", 2, "");
+  assert.match(
+    (await chatReply("Peki ne zaman?", 2, a.thread)).answer,
+    /bitiş tarihinden/,
+  );
+  assert.match((await chatReply("Kaç gün?", 0, "")).answer, /20 iş günü/);
+  assert.match(
+    (await chatReply("SGK nereden kontrol edilir?", 0, "")).answer,
+    /e-Devlet/,
+  );
+  assert.match((await chatReply("Nasıl?", 2, "")).answer, /Hangi işlem/);
+  for (const q of [
+    "Konaklama sağlanıyor mu?",
+    "Futbol kulübünde staj yapabilir miyim?",
+    "Hava durumu nedeniyle işe gidemezsem izin alabilir miyim?",
+  ]) {
+    assert.match((await chatReply(q, 2, "")).answer, /Komisyona ilettim/);
+  }
+  assert.match(
+    (await chatReply("Bugün hava durumu nasıl?", 2, "")).answer,
+    /Lütfen stajla ilgili bir soru sorun/,
+  );
+});
+test("Adım adım anlatım, yazım hataları ve iki teslim yöntemi", async () => {
+  const answer = (
+    await chatReply(
+      "İlk kez yaz stajı yapıcam ücretli olcak hangı evrakları hazırlıcam ne zaman vermem lazım?",
+      0,
+      "",
+    )
+  ).answer;
+  assert.match(answer, /EK-2/);
+  assert.match(answer, /20 takvim günü/);
+  const delivery = (
+    await chatReply(
+      "defterimi ve sicil fişimi aynı yere mi yüklücem nasıl teslim etmem lazım",
+      0,
+      "",
+    )
+  ).answer;
+  assert.match(delivery, /PDF/);
+  assert.match(delivery, /elden/);
+});
+test("Hazır yanıtta da model kaynakları birleştirir, aynı sohbeti hatırlar ve yanlış sayıları reddeder", async () => {
+  const original = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "unit-test-only";
+  try {
+    let calls = 0;
+    globalThis.fetch = async (_, opts) => {
+      const input = JSON.parse(JSON.parse(String(opts?.body)).input);
+      calls++;
+      if (calls === 1) assert.equal(input.onceki, "");
+      else assert.match(input.onceki, /adım adım/i);
+      const index = (phrase: string) =>
+        input.kaynak.findIndex((s: string) => s.includes(phrase)) + 1;
+      const a = index("Ücretli staj için"),
+        b = index("EK-1 md. 21");
+      const text =
+        calls === 1
+          ? a + "," + b + "\nEK-2 ekleyin.\n\n• En az 20 gün önce yükleyin."
+          : "1\n999 gün önce verin.";
+      return Response.json({
+        status: "completed",
+        output: [{ type: "message", content: [{ type: "output_text", text }] }],
+      });
+    };
+    const first = await chatReply(
+      "Ücretli staj başvurusu için hangi belgeler gerekli? Adım adım anlat",
+      2,
+      "",
+    );
+    assert.match(first.answer, /Kaynak · Rehber 1, EK-1 md. 21/);
+    const next = await chatReply("Ücretsiz olursa?", 2, first.thread);
+    assert.doesNotMatch(next.answer, /999|EK-2/);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+    process.env.OPENAI_API_KEY = "";
+  }
+});
+test("Başvuru süresi geçtiğinde yıl sormaz ve kabul garantisi vermez", async () => {
+  const a = await chatReply(
+    "benim staj yapacağım yer belgelerimi göndermedi ama son staj baivuru tarihi geçti",
+    2,
+    "",
+  );
+  assert.match(a.answer, /İşyerinden/);
+  const b = await chatReply(
+    "yani demek istediğim baivuru tatrihi geçti ama ben nasıl baivururum",
+    2,
+    a.thread,
+  );
+  for (const reply of [
+    a,
+    b,
+    await chatReply("2026 başvuru süresini kaçırdım, nasıl başvururum?", 0, ""),
+    await chatReply("Peki ne yapabilirim?", 2, a.thread),
+  ]) {
+    assert.match(reply.answer, /geç başvuru kabul/);
+    assert.match(reply.answer, /komisyonuna/);
+    assert.doesNotMatch(reply.answer, /Hangi yaz dönemi|ilk iş günü/);
+  }
+  const c = await chatReply("Staja en erken ne zaman başlayabilirim?", 2, "");
+  assert.match(c.answer, /Hangi yaz dönemi/);
+  assert.match((await chatReply("2026", 2, c.thread)).answer, /2026-07-16/);
+});
+test("Konu değiştiğinde öğrenci ve misafir staja yönlendirilir, komisyona kayıt açılmaz", async () => {
+  const start = await chatReply("Staj defteri", 2, "");
+  const count = () => one("SELECT count(*) n FROM notes WHERE owner=1")?.n;
+  const before = count();
+  for (const owner of [0, 2])
+    for (const q of [
+      "Bana film öner",
+      "2+2 kaç?",
+      "Menemen nasıl yapılır?",
+      "Dolar kaç TL?",
+      "Yarın hava nasıl?",
+    ]) {
+      const reply = await chatReply(q, owner, start.thread);
+      assert.equal(reply.answer, "Lütfen stajla ilgili bir soru sorun.");
+    }
+  assert.equal(count(), before);
+  assert.equal(
+    one(
+      "SELECT status FROM questions WHERE thread=? ORDER BY id DESC LIMIT 1",
+      start.thread,
+    )?.status,
+    "outside",
+  );
+  assert.notEqual(
+    (await chatReply("Futbol kulübünde staj yapabilir miyim?", 2, "")).answer,
+    "Lütfen stajla ilgili bir soru sorun.",
+  );
+});
