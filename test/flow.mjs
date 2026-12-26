@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
@@ -20,8 +20,10 @@ const app = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      ADVISOR_SYNC_DIR: dir,
       STAJ_DB: join(dir, "test.sqlite"),
-      SMTP_URL: "",OPENAI_API_KEY:"",
+      SMTP_URL: "",
+      OPENAI_API_KEY: "",
       TELEGRAM_BOT_TOKEN: "",
     },
   },
@@ -130,15 +132,34 @@ try {
   await post(admin, "Onay", { id, Onay: await file(0) });
   const book = { id, Defter: await file(10) };
   await post(s, "Defter", book);
-  await post(admin, "return", { id, note: "Sayfa 2" });
+  await post(admin, "return", { id, pages: "900", note: "Tarih eksik" }, false);
+  await post(admin, "return", { id, pages: "1", note: "Tarih eksik" });
+  assert.match((await state(s)).rows[0].history, /Düzeltilecek sayfalar/);
   await post(s, "Defter", book);
   await post(admin, "accept", { id });
   await post(admin, "transfer", { id }, false);
+  await post(admin, "finalize", { id }, false);
   await post(admin, "receive", { id });
+  await post(admin, "receive", { id }, false);
   await post(admin, "Sicil", { id, Sicil: await file(11) });
   const slip = JSON.parse((await state(admin)).rows[0].files)[0];
   assert.equal((await get(s, "?file=" + slip.id)).status, 404);
+  await post(admin, "transfer", { id }, false);
+  await post(admin, "requestOriginal", { id, note: "EK-1 belgesinin aslı" });
+  assert.match((await state(s)).rows[0].originalRequest, /EK-1/);
+  await post(s, "originalReceived", { id }, false);
+  await post(admin, "finalize", { id }, false);
+  await post(admin, "originalReceived", { id });
+  await post(admin, "finalize", { id });
+  assert.equal((await state(s)).rows[0].status, "finalized");
+  const workbook = join(dir, "BAUN-Staj-Danisman.xlsx");
+  assert.equal(existsSync(workbook), false);
   await post(admin, "transfer", { id });
+  const advisorXml = strFromU8(
+    unzipSync(readFileSync(workbook))["xl/worksheets/sheet1.xml"],
+  );
+  assert.equal(advisorXml.match(/<row>/g).length, 2);
+  assert.ok(advisorXml.includes(data.company));
   await post(admin, "transfer", { id }, false);
   assert.equal((await state(s)).rows[0].status, "done");
   if (process.env.TEST_MODEL) {
@@ -146,6 +167,7 @@ try {
     const summary = JSON.parse((await state(admin)).rows[0].summary);
     assert.ok(summary.notes.length >= 10 && summary.notes.length <= 15);
     console.log("Özet satır sayısı", summary.notes.length);
+    assert.notEqual(summary.coverage, "PDF’den alınan günlük kayıtları");
     await post(s, "apply", { ...data, demo: "", Form: await file(0) });
     const result = JSON.parse((await state(s)).rows[0].report);
     console.log(

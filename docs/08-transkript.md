@@ -1,0 +1,29 @@
+# Görüşmeden uygulamaya
+
+## Sunum sırası
+
+| Görüşmedeki iş | Uygulamada gösterilecek işlem |
+| --- | --- |
+| Hatalı başvuruyu firmaya dönmeden yakalama | Takvimden başlangıç seçilir. Seçim başvuru ekranına taşınır. EK-1 ve EK-3 istenir. Ücretlide EK-2 de zorunludur. 25 etkin madde ve belirsiz kontroller raporda gösterilir. |
+| Hatalı sonuç ve yeniden gönderim | Öğrenci itiraz eder veya evrakı yeniler. Komisyon gerekçe girer. Önceki sürümler ve olay kayıtları saklanır. |
+| Gerekli olduğunda evrak aslını görme | Başkan **Belge aslı iste** ile belgeyi, gerekçeyi ve teslim yerini yazar. Öğrenci talebi görür. Teslim kaydedilmeden onay tamamlanamaz. |
+| Sigorta | Onaylı kayıtlar seçilir. Tek XLSX dosyası indirilebilir veya SMTP ayarlıysa büroya gönderilebilir. Adres ayarlardan değişir. Gönderim ve taranmış onay belgesi öğrenciye bildirilir. |
+| Defter | Staj bittikten sonra öğrenci PDF yükler. Komisyon yerel özet alır. İadede sayfa ve gerekçe gerekir. Örneğin 2, 4-6 girişi PDF uzunluğuyla karşılaştırılır. Yeniden yüklemede eski özet temizlenir. |
+| Sicil ve son onay | Komisyon mühürlü zarfı kaydeder. Tarama isteğe bağlıdır. Defter kabul edilince ve sicil teslim edilince **Stajı onayla** açılır. Ardından **Danışman tablosuna aktar** kullanılır. |
+| Danışman | Ad, soyad, öğrenci numarası, başlangıç, bitiş ve firma salt okunur ekranda ve Excel çıktısında yer alır. Öğrenciye not girişinin beklendiği bildirilir. OBS girişi danışmana aittir. |
+| Sohbet | Öğrenci geçmiş bir konuşmayı bulup sürdürebilir. Kapsam dışı sorular kapanır. Yanıtsız sorular komisyona gider. Başkan onay, yanlış veya düzeltme kararı verir. Paylaşılabilir onaylı yanıtlar benzer sorularda kullanılır. |
+| Bildirim | Uygulama içi bildirimler her zaman çalışır. E-posta ve Telegram için sunucu yapılandırması ve kullanıcı tercihi gerekir. |
+
+## Takvim ve kaynaklar
+
+[Öğrenci İşleri](https://oidb.balikesir.edu.tr/akademik-takvim) sayfası ve [2026–2027 akademik takvimi](https://baunwebapi.balikesir.edu.tr/uploads/1787731251412.pdf) incelendi. Mühendislik Fakültesi EK-2 içinde yer alır. Bahar bütünlemeleri 2 Temmuz 2027 tarihinde biter. Cumartesi hariç ilk sayılabilen gün 5 Temmuz olur. 2027 güz açılışı teyit edilene kadar bitiş hesapları tahminidir.
+
+Planlayıcı açıldığında sunucu, yayımlanan son takvimi ve incelenen PDF’in içeriğinin değişip değişmediğini kontrol eder. Başarılı kontrol 24 saat, erişim hatası 15 dakika saklanır. Değişiklik veya bağlantı sorunu öğrenciye gösterilir. Yeni tarih aralıkları komisyon kontrolünden sonra lib/rules.ts içinde güncellenir. Kontrol sırasında öğrenci verisi gönderilmez.
+
+[Ana sayfa fotoğrafı](https://balikesir.edu.tr/assets/gallery/baun-kampus-1600.webp) Balıkesir Üniversitesinin Çağış Yerleşkesi görselidir.
+
+## Kurulum sınırları
+
+Danışman tablosu varsayılan olarak uygulama içinde çalışır. Kurumun yetkilendirdiği, yalnız bu uygulamaya ayrılmış eşitlenen bir klasör varsa sunucunun .env.local dosyasına ADVISOR_SYNC_DIR için mutlak klasör yolu verilebilir. Her aktarım BAUN-Staj-Danisman.xlsx dosyasını tamamlanan kayıtlarla yeniden oluşturur. Bu dosyaya elle veri eklemeyin. Paylaşım izinleri ve bulut eşitleme kurum tarafından yönetilir. Yazma başarısızsa aktarım tamamlanmaz.
+
+Eğitim prototipinde sentetik evrak kullanılır. Orijinal geçmiş soru arşivi, yetkili kurum hesabı ve veri saklama politikası gerçek kullanımdan önce sağlanmalıdır. Modelin önerisini komisyon değerlendirir. e-Devlet ile not verme görüşmede bir öneri olarak geçmiştir. Uygulama anlatılan mevcut mühürlü zarf sürecini kullanır.

@@ -9,6 +9,7 @@ export const stages = {
   book: "Defter incelemede",
   redo: "Defter düzeltilecek",
   accepted: "Defter kabul edildi",
+  finalized: "Staj onaylandı, aktarım bekleniyor",
   done: "Danışman notu bekleniyor",
 };
 export type Stage = keyof typeof stages;
@@ -23,6 +24,7 @@ export type RecordRow = {
   paid: number;
   status: Stage;
   received: number;
+  originalRequest?: string;
   report: string;
   files: string;
   history: string;

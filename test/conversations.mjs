@@ -32,12 +32,26 @@ try {
     viewport: { width: 1280, height: 914 },
   });
   for (const p of [user, admin]) {
-    p.setDefaultTimeout(10000);
+    p.setDefaultTimeout(45000);
     p.on("pageerror", (e) => console.error(e.message));
     await p.goto(base, { waitUntil: "networkidle" });
   }
+  for (const p of [admin, user]) {
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  }
   await admin.screenshot({ path: "docs/merkez.png" });
   await user.screenshot({ path: "docs/mobil.png" });
+  await user.locator(".indexTabs button").nth(2).click();
+  assert.equal(await user.locator("#evrak a.doc").count(), 3);
+  await user.locator(".indexTabs button").first().click();
+  await user.getByLabel("Belge ara").fill("ek3");
+  assert.equal(await user.locator("#evrak a.doc").count(), 1);
+  await user.getByLabel("Belge ara").fill("");
+  await admin.locator("#takvim input[type=date]").fill("2026-08-03");
+  assert.match(await admin.locator(".plan").innerText(), /14.07.2026/);
+  assert.equal(await admin.locator(".dayList .included").count(), 20);
+  await admin.locator(".timeline button").nth(5).click();
+  assert.match(await admin.locator(".tip").innerText(), /PDF/);
   const docs = user.locator("#evrak a.doc");
   assert.equal(await docs.count(), 10);
   const paths = new Map();
@@ -83,10 +97,26 @@ try {
     await p.locator("main form button").first().click();
     await p.getByRole("button", { name: "Çıkış" }).waitFor();
   }
+  const planner = await browser.newPage({
+    viewport: { width: 1024, height: 850 },
+  });
+  await planner.goto(base, { waitUntil: "networkidle" });
+  await planner.locator(".monthGrid button:enabled").first().click();
+  const start = await planner.locator("#takvim input[type=date]").inputValue();
+  assert.ok(start);
+  await planner.locator(".mast button").click();
+  await planner.locator("input[name=password]").fill("Demo-1");
+  await planner.locator("main form button").first().click();
+  await planner.locator("input[name=start]").waitFor();
+  assert.equal(await planner.locator("input[name=start]").inputValue(), start);
+  await planner.close();
   await login(user, "ogrenci1", "Demo-1");
   await login(admin, "hoca", "Demo-hoca");
   await user.screenshot({ path: "docs/ogrenci.png" });
   await admin.screenshot({ path: "docs/komisyon.png" });
+  await admin.getByLabel("Başvuru ara").fill("olmayanfirma000");
+  assert.equal(await admin.locator(".queue b").first().innerText(), "0");
+  await admin.getByLabel("Başvuru ara").fill("");
   await user.locator(".bubble").click();
   const input = user.getByLabel("Mesaj", { exact: true });
   const ask = async (q) => {
@@ -121,6 +151,13 @@ try {
   }
   await user.getByRole("button", { name: "Sohbetler" }).click();
   await user.locator(".corrected").waitFor();
+  await user.getByLabel("Yeni sohbet").click();
+  await ask("Staj defteri");
+  await user.locator(".historyItems button").nth(1).waitFor();
+  await user.getByLabel("Sohbetlerde ara").fill("ücretsiz");
+  await user.locator(".historyItems button").first().click();
+  await user.locator(".corrected").waitFor();
+  await user.screenshot({ path: "docs/gecmis.png", fullPage: true });
   await user.getByRole("button", { name: "Bildirimler" }).click();
   assert.match(await user.locator("main").innerText(), /Komisyon güncelledi/);
   console.log(

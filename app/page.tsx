@@ -18,6 +18,18 @@ import { catalog, documentURL } from "../lib/catalog";
 import knowledge from "../lib/knowledge.json";
 import { windows } from "../lib/rules";
 import { Conversation, Documents } from "./Conversation";
+import { Planner } from "./Planner";
+import { Plan } from "./Plan";
+import {
+  ArrowRight,
+  MapPin,
+  Search,
+  MessageCircle,
+  Download,
+  FileText,
+  Table2,
+  LogIn,
+} from "lucide-react";
 const steps = [
   "Başvuru",
   "Kontrol",
@@ -28,56 +40,36 @@ const steps = [
   "Sicil fişi",
   "Tamamlanma",
 ];
+const guidance: Record<RecordRow["status"], string> = {
+  error:
+    "Denetim raporunu incele. Belgeyi düzeltip tekrar gönder veya hatalı bir tespit varsa itiraz et.",
+  review:
+    "Komisyon başvurunu inceliyor. Kararı bildirimlerinden takip edebilirsin.",
+  appeal: "İtirazın komisyona ulaştı. Değerlendirme sonucunu bekle.",
+  revise:
+    "Komisyonun düzeltme gerekçesini işlem geçmişinden oku ve belgelerini güncelle.",
+  approved: "Komisyon başvurunu onayladı. Staj bürosuna iletilmesini bekle.",
+  sent: "Başvurun staj bürosuna iletildi. Stajdan önce işe giriş bildirgeni kontrol et.",
+  active:
+    "Onay belgeni indir. Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
+  book: "Defterin inceleniyor. Sicil fişini mühürlü zarfta komisyona teslim ettiğinden emin ol.",
+  redo: "Komisyonun belirttiği sayfaları düzeltip defteri yeniden yükle.",
+  accepted: "Defterin kabul edildi. Sicil fişinin teslim durumunu kontrol et.",
+  finalized:
+    "Komisyon stajını onayladı. Danışman listesine aktarım bekleniyor.",
+  done: "Staj işlemlerin tamamlandı. Notunu OBS üzerinden takip edebilirsin.",
+};
 const date = (v: string) => v.split("-").reverse().join(".");
-function Art() {
-  return (
-    <svg className="art" viewBox="0 0 360 275" aria-hidden>
-      <circle
-        cx="180"
-        cy="137"
-        r="127"
-        stroke="#ffffff30"
-        fill="none"
-        strokeDasharray="4 6"
-      />
-      <circle cx="180" cy="137" r="103" fill="#ffffff0b" />
-      <g transform="rotate(-13 160 140)">
-        <rect x="92" y="45" width="151" height="194" rx="12" fill="#eebb6b" />
-      </g>
-      <g transform="rotate(9 180 140)">
-        <rect x="110" y="32" width="156" height="201" fill="#fffdf4" rx="11" />
-        <rect x="152" y="24" width="72" height="23" rx="7" fill="#8bdec1" />
-        <path
-          d="M134 77h62M134 92h95M134 127h107M134 145h87M134 163h100M134 181h75"
-          stroke="#a8cfc2"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M134 77h62"
-          stroke="#105746"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-      </g>
-      <circle cx="255" cy="200" r="40" fill="#98edc2" />
-      <path
-        d="m238 201 11 11 23-25"
-        stroke="#124c40"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <path
-        d="M45 55v28M31 69h28M300 92v18M291 101h18"
-        stroke="#edc577"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+const tips = [
+  "Formları doldur ve başlangıçtan en az 20 takvim günü önce yükle.",
+  "Ön kontrol sonucunu incele. Gerekiyorsa düzeltme yap veya itiraz et.",
+  "Komisyon kararını panelinden takip et.",
+  "Stajdan önce e-Devlet üzerinden işe giriş bildirgeni kontrol et.",
+  "20 iş gününü tamamla ve yaptığın çalışmaları günlük olarak kaydet.",
+  "Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
+  "İşverenin doldurduğu sicil fişini mühürlü zarfta komisyona elden ver.",
+  "Komisyon onayından sonra not girişini danışmanın yapar.",
+];
 function upload(kind: string) {
   const accept =
     kind === "Excel"
@@ -109,6 +101,21 @@ export default function Page() {
     [chat, toggle] = useState(false),
     [msg, flash] = useState(""),
     [busy, wait] = useState(false);
+  const [step, setStep] = useState<number | null>(null),
+    [query, setQuery] = useState(""),
+    [docSearch, setDocSearch] = useState("");
+  const [category, setCategory] = useState(0);
+  const docs = catalog.filter(
+    (d) =>
+      (!category ||
+        [[], [0, 8, 9, 15, 12], [14, 10, 11], [16, 17]][category].includes(
+          d.id,
+        )) &&
+      d.title
+        .toLocaleLowerCase("tr")
+        .replace(/[- ]/g, "")
+        .includes(docSearch.toLocaleLowerCase("tr").replace(/[- ]/g, "")),
+  );
   const [paid, pay] = useState(false),
     [edit, change] = useState<RecordRow>(),
     [filter, select] = useState(""),
@@ -146,7 +153,9 @@ export default function Page() {
     );
     return () => clearInterval(t);
   }, [v.user?.name, busy, chat, tab]);
+  const [afterLogin, setAfterLogin] = useState(false);
   function nav(t: string) {
+    setAfterLogin(false);
     toggle(false);
     go(t);
     flash("");
@@ -194,9 +203,15 @@ export default function Page() {
       } else if (
         ["login", "apply", "simulate", "sendOffice"].includes(action)
       ) {
-        nav("Panel");
+        if (action === "login" && afterLogin) {
+          const fresh = await fetch("/api").then((r) => r.json());
+          set(fresh);
+          if (fresh.user?.admin === 0) apply();
+          else nav("Panel");
+        } else nav("Panel");
         choose([]);
         select("");
+        setQuery("");
         when("");
       } else
         flash(
@@ -223,8 +238,18 @@ export default function Page() {
     pay(!!row?.paid);
     nav("Başvuru");
   }
-  const rows = v.rows.filter(
-    (r) => (!filter || r.status === filter) && (!day || r.start === day),
+  const visibleRows = v.rows.filter(
+    (r) =>
+      !admin ||
+      member ||
+      ((!day || day === r.start) &&
+        [r.name, r.no, r.company]
+          .join(" ")
+          .toLocaleLowerCase("tr")
+          .includes(query.trim().toLocaleLowerCase("tr"))),
+  );
+  const rows = visibleRows.filter(
+    (r) => !admin || member || !filter || r.status === filter,
   );
   const approved = rows.filter((r) => r.status === "approved").map((r) => r.id);
   function entry(r: RecordRow) {
@@ -250,7 +275,18 @@ export default function Page() {
       <div className="row">
         {button(yes, yes === "approve" ? "Onayla" : "Defteri kabul et")}
         <form className="row" onSubmit={submit(no, r.id)}>
-          <input name="note" required placeholder="Düzeltme gerekçesi" />
+          {no === "return" && (
+            <label>
+              PDF sayfaları
+              <input name="pages" required placeholder="Örn. 2, 4-6" />
+            </label>
+          )}
+          <input
+            name="note"
+            required
+            aria-label="Düzeltme gerekçesi"
+            placeholder="Düzeltme gerekçesi"
+          />
           <button className="light">Düzeltme iste</button>
         </form>
       </div>
@@ -276,10 +312,51 @@ export default function Page() {
           </h3>
           <span>{stages[s]}</span>
         </div>
+        {!admin && (
+          <div className="nextAction">
+            <b>Sonraki adım</b>
+            {s === "accepted" && r.received
+              ? "Sicil fişin alındı. Komisyonun son onayını bekle."
+              : guidance[s]}
+          </div>
+        )}
         <p>
           {admin && r.no + " · " + r.company + " · "}
           {date(r.start)} – {date(r.end)} · {r.paid ? "Ücretli" : "Ücretsiz"}
         </p>
+        {r.originalRequest ? (
+          <div className="warning">
+            <b>Belge aslı bekleniyor</b>
+            <p>{r.originalRequest}</p>
+            {admin &&
+              !member &&
+              button("originalReceived", "Belge aslını teslim aldım")}
+          </div>
+        ) : (
+          admin &&
+          !member &&
+          !["done", "finalized"].includes(s) && (
+            <details>
+              <summary>Belge aslı iste</summary>
+              <form className="row" onSubmit={submit("requestOriginal", r.id)}>
+                <input
+                  name="note"
+                  required
+                  aria-label="Belge ve teslim bilgisi"
+                  placeholder="Belge, gerekçe ve teslim yeri"
+                />
+                <button>Öğrenciye bildir</button>
+              </form>
+            </details>
+          )
+        )}
+        {!admin && s === "redo" && (
+          <p className="warning">
+            {JSON.parse(r.history).find((x: { message: string }) =>
+              x.message.includes("Düzeltilecek sayfalar"),
+            )?.message || JSON.parse(r.history)[0]?.message}
+          </p>
+        )}
         <details>
           <summary>Belgeler ve işlem geçmişi</summary>
           <div className="row">
@@ -463,7 +540,9 @@ export default function Page() {
               ))}
             {s === "accepted" &&
               !!r.received &&
-              button("transfer", "Stajı onayla ve aktar")}
+              button("finalize", "Stajı onayla")}
+            {s === "finalized" &&
+              button("transfer", "Danışman tablosuna aktar")}
           </>
         )}
       </article>
@@ -472,10 +551,14 @@ export default function Page() {
   return (
     <>
       <header>
-        <nav>
-          <strong onClick={() => nav("Bilgi merkezi")}>
-            <b>⎘</b> Staj Merkezi
-          </strong>
+        <nav className={v.user ? "signed" : ""}>
+          <button className="brand" onClick={() => nav("Bilgi merkezi")}>
+            <img src="/baun.png" alt="" width={48} height={48} />
+            <div>
+              Balıkesir Üniversitesi
+              <small>Bilgisayar Mühendisliği</small>
+            </div>
+          </button>
           <div className="row">
             {[
               "Bilgi merkezi",
@@ -490,15 +573,36 @@ export default function Page() {
                 className={tab === t ? "current" : "link"}
                 onClick={() => nav(t)}
               >
-                {t === "Sorular" ? (admin ? "Yazışmalar" : "Sohbetler") : t}
+                {t === "Sorular"
+                  ? admin
+                    ? "Yazışmalar"
+                    : "Sohbetler"
+                  : t === "Bilgi merkezi"
+                    ? "Staj merkezi"
+                    : t}
               </button>
             ))}
+            {!v.user && tab === "Bilgi merkezi" && (
+              <div className="quick">
+                <a href="#evrak">Belgeler</a>
+                <a href="#takvim">Takvim</a>
+                <a href="#rehber">Süreç</a>
+                <a href="#sss">SSS</a>
+              </div>
+            )}
             {v.user ? (
               <button className="light" onClick={() => send("logout")}>
                 Çıkış
               </button>
             ) : (
-              <button onClick={() => nav("Giriş")}>Giriş yap ↗</button>
+              <button
+                className="loginBtn"
+                aria-label="Giriş yap ↗"
+                onClick={() => nav("Giriş")}
+              >
+                <LogIn size={17} />
+                Giriş yap
+              </button>
             )}
           </div>
         </nav>
@@ -521,87 +625,118 @@ export default function Page() {
         )}
         {tab === "Bilgi merkezi" && (
           <>
-            <section className="hero">
-              <div>
-                <small>BAÜN &nbsp; / &nbsp; BİLGİSAYAR MÜHENDİSLİĞİ</small>
-                <h1>
-                  Yaz stajın
-                  <br />
-                  tek yerde.
-                </h1>
-                <p>
-                  Belgelerini hazırla, başvurunu gönder ve komisyonun kararını
-                  buradan takip et.
-                </p>
-                <div className="row">
+            <section className="cover">
+              <div className="campus">
+                <div className="mast">
+                  <small>Mühendislik Fakültesi</small>
+                  <h1>Yaz stajı</h1>
+                  <p>
+                    Başvuru belgelerini hazırla, 20 iş gününü planla ve komisyon
+                    kararlarını takip et.
+                  </p>
                   <button
                     onClick={() =>
-                      v.user ? (admin ? nav("Panel") : apply()) : nav("Giriş")
+                      v.user
+                        ? admin
+                          ? nav("Panel")
+                          : apply()
+                        : (nav("Giriş"), setAfterLogin(true))
                     }
                   >
-                    {admin ? "Komisyon paneli" : "Başvuru yap"} →
+                    {admin ? "Komisyon paneli" : "Başvuru yap"}{" "}
+                    <ArrowRight size={18} />
                   </button>
-                  <a href="#evrak">Belgeleri incele ↓</a>
+                </div>
+                <div className="credit">
+                  <MapPin size={14} /> Çağış Yerleşkesi, Balıkesir
                 </div>
               </div>
-              <Art />
-            </section>
-            <h2>Stajın 8 adımı</h2>
-            <section className="steps">
-              {steps.map((s, i) => (
-                <div key={s}>
-                  <b>{i + 1}</b>
-                  {s}
-                </div>
-              ))}
+              <Planner
+                start={start}
+                sat={sat}
+                toggle={saturday}
+                choose={(d) => {
+                  begin(d);
+                  count(20);
+                }}
+                today={v.today || "2027-01-01"}
+              />
             </section>
             <div className="grid" id="evrak">
               <article>
-                <h2>Belge merkezi</h2>
-                <p>
-                  Ücretsiz staj için EK-1 ve EK-3 gerekir. Ücretli stajda ayrıca
-                  EK-2 yükleyin.
-                </p>
-                {catalog.map(
-                  ({ id: i, title, file, date: updated, revision }) => {
-                    const versions =
-                        v.versions?.filter((x) => x.kind === i) || [],
-                      latest = versions[0];
-                    const ext = (
-                      latest?.ext || file.split(".").pop()!
-                    ).toUpperCase();
-                    return (
-                      <div key={i}>
-                        <a className="doc" href={documentURL(i)} download>
-                          {title}
-                          <small>
-                            {ext} ·{" "}
-                            {latest
-                              ? "v" +
-                                versions.length +
-                                " · " +
-                                date(latest.created.slice(0, 10))
-                              : (revision ? "Rev. " + revision + " · " : "") +
-                                updated}{" "}
-                            ↓
-                          </small>
-                        </a>
-                        {admin && !member && (
-                          <details>
-                            <summary>Şablon yönetimi</summary>
-                            {versions.slice(1).map((x) => (
-                              <p key={x.id}>{x.created} · Geçersiz</p>
-                            ))}
-                            <form onSubmit={submit("version", i)}>
-                              {upload(i === 8 ? "Excel" : "Şablon")}
-                              <button>Yeni sürümü yayımla</button>
-                            </form>
-                          </details>
+                <div className="register">
+                  <h2>Belge merkezi</h2>
+                  <label>
+                    <Search size={17} />
+                    <input
+                      type="search"
+                      aria-label="Belge ara"
+                      placeholder="Belge ara"
+                      value={docSearch}
+                      onChange={(e) => setDocSearch(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="indexTabs">
+                  {["Tümü", "Başvuru", "Staj sonu", "Kılavuzlar"].map(
+                    (name, i) => (
+                      <button
+                        key={name}
+                        aria-pressed={category === i}
+                        onClick={() => {
+                          setCategory(i);
+                          setDocSearch("");
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {!docs.length && <p>Bu adla belge bulunamadı.</p>}
+                {docs.map(({ id: i, title, file, date: updated, revision }) => {
+                  const versions =
+                      v.versions?.filter((x) => x.kind === i) || [],
+                    latest = versions[0];
+                  const ext = (
+                    latest?.ext || file.split(".").pop()!
+                  ).toUpperCase();
+                  return (
+                    <div key={i}>
+                      <a className="doc" href={documentURL(i)} download>
+                        {ext === "XLSX" ? (
+                          <Table2 size={19} />
+                        ) : (
+                          <FileText size={19} />
                         )}
-                      </div>
-                    );
-                  },
-                )}
+                        <div>{title}</div>
+                        <small>
+                          {ext} ·{" "}
+                          {latest
+                            ? "v" +
+                              versions.length +
+                              " · " +
+                              date(latest.created.slice(0, 10))
+                            : (revision ? "Rev. " + revision + " · " : "") +
+                              updated}{" "}
+                        </small>
+                        <Download size={17} />
+                      </a>
+                      {admin && !member && (
+                        <details>
+                          <summary>Şablon yönetimi</summary>
+                          {versions.slice(1).map((x) => (
+                            <p key={x.id}>{x.created} · Geçersiz</p>
+                          ))}
+                          <form onSubmit={submit("version", i)}>
+                            {upload(i === 8 ? "Excel" : "Şablon")}
+                            <button>Yeni sürümü yayımla</button>
+                          </form>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })}
                 <p>
                   <a target="_blank" href="https://ceng.balikesir.edu.tr/staj">
                     Bölümün staj sayfası ↗
@@ -615,12 +750,33 @@ export default function Page() {
                   </a>
                 </p>
               </article>
-              <article>
-                <h2>Tarih hesaplayıcı</h2>
-                <p>
-                  Başlangıç günü dahil. Pazarlar ve takvimdeki tatiller
-                  sayılmaz.
-                </p>
+              <div className="rightColumn">
+                <section id="rehber" className="guide">
+                  <h2>Staj süreci</h2>
+                  <div className="timeline">
+                    {steps.map((label, i) => (
+                      <div key={label}>
+                        <button
+                          aria-expanded={step === i}
+                          onClick={() => setStep(step === i ? null : i)}
+                        >
+                          <small>0{i + 1}</small>
+                          {label}
+                          <b>{i === step ? "−" : "+"}</b>
+                        </button>
+                        {step === i && <p className="tip">{tips[i]}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </div>
+            <article id="takvim">
+              <h2>Tarih hesaplayıcı</h2>
+              <p>
+                Başlangıç günü dahil. Pazarlar ve takvimdeki tatiller sayılmaz.
+              </p>
+              <div className="calcFields">
                 <label>
                   Başlangıç tarihi
                   <input
@@ -647,38 +803,39 @@ export default function Page() {
                   />{" "}
                   Cumartesi çalışıyorum
                 </label>
-                <div className="result">
-                  Tahmini bitiş &nbsp; <b>{date(finish) || "—"}</b>
-                  {start && (
-                    <p>
-                      {finish
-                        ? windowCheck(start, finish, sat).reason
-                        : "2023–2027 arasında geçerli bir tarih seçin."}
-                    </p>
-                  )}
-                </div>
-                <details>
-                  <summary>Takvim ve tatiller</summary>
-                  {Object.entries(windows).map(([year, [from, to]]) => (
-                    <p key={year}>
-                      {year} · {date(from)} –{" "}
-                      {to ? date(to) : "Güz başlangıcı bekleniyor"}
-                    </p>
-                  ))}
+              </div>
+              <div className="result">
+                Tahmini bitiş &nbsp; <b>{date(finish) || "—"}</b>
+                {start && (
                   <p>
-                    Pazar günleri, 15 Temmuz, 30 Ağustos ve Kurban Bayramı
-                    günleri hesaptan düşülür. Cumartesi çalışması için formdaki
-                    seçimi ve komisyon onayını dikkate alın.
+                    {finish
+                      ? windowCheck(start, finish, sat).reason
+                      : "2023–2027 arasında geçerli bir tarih seçin."}
                   </p>
-                  <a
-                    target="_blank"
-                    href="https://oidb.balikesir.edu.tr/akademik-takvim"
-                  >
-                    Akademik takvim ↗
-                  </a>
-                </details>
-              </article>
-            </div>
+                )}
+              </div>
+              {start && finish && <Plan start={start} end={finish} sat={sat} />}
+              <details>
+                <summary>Takvim ve tatiller</summary>
+                {Object.entries(windows).map(([year, [from, to]]) => (
+                  <p key={year}>
+                    {year} · {date(from)} –{" "}
+                    {to ? date(to) : "Güz başlangıcı bekleniyor"}
+                  </p>
+                ))}
+                <p>
+                  Pazar günleri, 15 Temmuz, 30 Ağustos ve Kurban Bayramı günleri
+                  hesaptan düşülür. Cumartesi çalışması için formdaki seçimi ve
+                  komisyon onayını dikkate alın.
+                </p>
+                <a
+                  target="_blank"
+                  href="https://oidb.balikesir.edu.tr/akademik-takvim"
+                >
+                  Akademik takvim ↗
+                </a>
+              </details>
+            </article>
             <article>
               <h2>Yaz stajı rehberi</h2>
               <p>
@@ -711,7 +868,7 @@ export default function Page() {
               </details>
             </article>
             <article>
-              <h2>Sıkça sorulan sorular</h2>
+              <h2 id="sss">Sıkça sorulan sorular</h2>
               <input
                 placeholder="Sorularda ara"
                 value={search}
@@ -737,7 +894,7 @@ export default function Page() {
           </>
         )}
         {tab === "Giriş" && (
-          <article className="narrow">
+          <article className="narrow signIn">
             <h2>Giriş yap</h2>
             <p>Yerel demo · Yalnızca kurgu veri kullanın.</p>
             <form onSubmit={submit("login")}>
@@ -777,8 +934,43 @@ export default function Page() {
             </div>
             {admin && !member && (
               <article>
+                <div className="queue">
+                  {[
+                    ["", "Tüm kayıtlar"],
+                    ["review", "İnceleme"],
+                    ["appeal", "İtiraz"],
+                    ["approved", "Onaylı"],
+                    ["book", "Defter"],
+                    ["finalized", "Aktarım"],
+                  ].map(([k, label]) => (
+                    <button
+                      key={k}
+                      aria-pressed={filter === k}
+                      onClick={() => {
+                        select(k);
+                        choose([]);
+                      }}
+                    >
+                      <b>
+                        {visibleRows.filter((r) => !k || r.status === k).length}
+                      </b>
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div className="row">
+                  <input
+                    type="search"
+                    placeholder="Öğrenci, numara veya firma"
+                    aria-label="Başvuru ara"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      choose([]);
+                    }}
+                  />
                   <select
+                    aria-label="Başvuru durumu"
                     value={filter}
                     onChange={(e) => {
                       select(e.target.value);
@@ -888,7 +1080,7 @@ export default function Page() {
                     required
                     name="start"
                     type="date"
-                    defaultValue={edit?.start}
+                    defaultValue={edit?.start || start}
                   />
                 </label>
                 <label>
@@ -897,7 +1089,9 @@ export default function Page() {
                     required
                     type="date"
                     name="end"
-                    defaultValue={edit?.end}
+                    defaultValue={
+                      edit?.end || (start ? calendar(start, sat) : "")
+                    }
                   />
                 </label>
               </div>
@@ -1058,7 +1252,8 @@ export default function Page() {
           <Conversation key={v.user.name} v={v} refresh={refresh} />
         )}
         <footer>
-          Staj Merkezi · Eğitim prototipi · Yalnızca sentetik veri kullanın.
+          BAÜN · Bilgisayar Mühendisliği &nbsp; / &nbsp; Eğitim prototipi.
+          Yalnızca örnek veri kullanın.
         </footer>
       </main>
       {!member && tab !== "Sorular" && (
@@ -1076,11 +1271,8 @@ export default function Page() {
             className="bubble"
             onClick={() => (admin ? nav("Sorular") : toggle(!chat))}
           >
-            {admin
-              ? "Öğrenci yazışmaları"
-              : chat
-                ? "Kapat ×"
-                : "✧ Staj asistanı"}
+            <MessageCircle size={21} />
+            {admin ? "Öğrenci yazışmaları" : chat ? "Kapat ×" : "Staj asistanı"}
           </button>
         </>
       )}

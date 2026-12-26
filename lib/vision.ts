@@ -221,6 +221,58 @@ export async function notebook(data: Buffer) {
     coverage: string[] = [];
   const seen = new Set<string>();
   try {
+    // Short digital notebooks fit in a single local pass. Scans still use page images.
+    if (pdf.numPages <= 2) {
+      const pages: string[][] = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const layer = await (await pdf.getPage(i)).getTextContent();
+        pages.push(
+          layer.items.flatMap((x) =>
+            "str" in x && x.str.trim() ? [x.str.trim()] : [],
+          ),
+        );
+      }
+      const body = pages
+        .map((lines, i) => "Sayfa " + (i + 1) + "\n" + lines.join("\n"))
+        .join("\n");
+      if (
+        pages.every((lines) => lines.join(" ").length >= 160) &&
+        body.length <= 3600
+      ) {
+        const extra =
+          pages.length === 2 && pages[0].join(" ") === pages[1].join(" ")
+            ? ["Tekrarlanan sayfa 2"]
+            : [];
+        try {
+          const result = await infer(
+            summary,
+            "Türkçe staj defteri özeti yaz. notes alanında 10–15 kısa madde kullan. Her madde bir günlük çalışmayı tek cümlede anlatsın. Sadece metne dayan. Eksik günleri tamamlamaya çalışma. coverage gün aralığı, flags somut tutarsızlıklar olsun.\n" +
+              body,
+            [],
+          );
+          return {
+            ...result,
+            flags: [...extra, ...result.flags],
+            pages: pdf.numPages,
+          };
+        } catch {
+          const lines = pages
+            .flat()
+            .filter((x) => /^\d{1,2}\.?\s*g[üu]n\s*:/i.test(x));
+          if (lines.length >= 10 && lines.length <= 15)
+            return {
+              notes: lines,
+              coverage: "PDF’den alınan günlük kayıtları",
+              flags: [
+                ...extra,
+                "Yerel model yanıt vermedi. Özet yerine belgedeki satırlar gösteriliyor.",
+              ],
+              pages: pdf.numPages,
+            };
+          throw Error("Defter özeti alınamadı");
+        }
+      }
+    }
     for (let i = 1; i <= pdf.numPages; i += 2) {
       const images: string[] = [];
       for (let p = i; p <= Math.min(i + 1, pdf.numPages); p++) {

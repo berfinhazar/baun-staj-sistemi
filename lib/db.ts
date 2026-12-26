@@ -21,6 +21,7 @@ export function atomic<T>(fn: () => T) {
   }
 }
 db.exec(`
+CREATE TABLE IF NOT EXISTS originals(app INTEGER PRIMARY KEY, reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS advisor(token TEXT PRIMARY KEY,expires INTEGER);
 CREATE TABLE IF NOT EXISTS votes(file INTEGER,judge INTEGER,answers TEXT,PRIMARY KEY(file,judge));
 CREATE TABLE IF NOT EXISTS images(app INTEGER,hash TEXT);

@@ -1,4 +1,13 @@
 "use client";
+import {
+  MessagesSquare,
+  Plus,
+  Send,
+  History,
+  ChevronDown,
+  X,
+  MessageCircle,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Question, type View } from "../lib/shared";
 import { documentURL, documentParts } from "../lib/catalog";
@@ -159,40 +168,50 @@ export function Conversation({
     [draft, type] = useState(""),
     [filter, find] = useState(""),
     [pendingOnly, only] = useState(false);
-  const [guest, add] = useState<Pair[]>([]),
-    [sending, send] = useState(""),
+  const [guestThreads, saveGuests] = useState<Pair[][]>([]);
+  const [guestIndex, setGuestIndex] = useState(-1);
+  const guest = guestThreads[guestIndex] || [];
+  const [expanded, expand] = useState(true),
+    [term, search] = useState("");
+  const [sending, send] = useState(""),
     [error, show] = useState(""),
     [loading, setLoading] = useState(false);
   const log = useRef<HTMLDivElement>(null);
-  const recent = [
-    ...new Map([...v.questions].reverse().map((q) => [q.thread, q])).values(),
-  ].sort((a, b) => b.id - a.id);
+  const grouped = new Map<string, Question[]>();
+  for (const q of v.questions) {
+    const group = grouped.get(q.thread);
+    if (group) group.push(q);
+    else grouped.set(q.thread, [q]);
+  }
+  const recent = Array.from(grouped.values(), (items) => items[0]);
   const waiting = (q: Question) => !q.verified && q.status !== "outside";
   const threads = recent.filter((t) =>
-    v.questions.some(
-      (q) =>
-        t.thread === q.thread &&
-        (!pendingOnly || waiting(q)) &&
-        [q.student, q.studentNo, q.question, q.answer]
-          .join(" ")
-          .toLocaleLowerCase("tr")
-          .includes(filter.toLocaleLowerCase("tr")),
-    ),
+    grouped
+      .get(t.thread)!
+      .some(
+        (q) =>
+          (!pendingOnly || waiting(q)) &&
+          [q.student, q.studentNo, q.question, q.answer]
+            .join(" ")
+            .toLocaleLowerCase("tr")
+            .includes(filter.toLocaleLowerCase("tr")),
+      ),
   );
   const current = active === null ? threads[0]?.thread || "" : active;
-  const messages = v.questions.filter((q) => q.thread === current).reverse();
+  const messages = [...(grouped.get(current) ?? [])].reverse();
   const last = messages.at(-1);
   useEffect(() => {
     const box = log.current;
     if (!box) return;
-    const row = box.querySelector<HTMLElement>(".pair:last-child");
+    const row = box.querySelectorAll<HTMLElement>(".pair");
+    const latest = row.item(row.length - 1);
     box.scrollTop =
-      row && row.offsetHeight > box.clientHeight
+      latest && latest.offsetHeight > box.clientHeight
         ? box.scrollTop +
-          row.getBoundingClientRect().top -
+          latest.getBoundingClientRect().top -
           box.getBoundingClientRect().top
         : box.scrollHeight;
-  }, [current, last?.id, last?.version, sending, guest.length]);
+  }, [current, last?.id, last?.version, sending, guest.length, guestIndex]);
   async function change(action: string, id: number, data: FormData) {
     if (loading) return false;
     show("");
@@ -212,11 +231,21 @@ export function Conversation({
       }
       if (action === "ask") {
         if (student) select(out.thread);
-        else
-          add((prev) => [
-            ...prev,
-            { question: String(data.get("note")), answer: out.answer },
-          ]);
+        else {
+          const pair = {
+            question: String(data.get("note")),
+            answer: out.answer,
+          };
+          if (guestIndex === -1) {
+            saveGuests((prev) => [[pair], ...prev]);
+            setGuestIndex(0);
+          } else
+            saveGuests((prev) =>
+              prev.map((items, i) =>
+                i === guestIndex ? [...items, pair] : items,
+              ),
+            );
+        }
         type("");
       }
       await refresh();
@@ -237,16 +266,58 @@ export function Conversation({
     send(text.trim());
     await change("ask", 0, d);
   }
+  const history = student
+    ? recent.map((t) => {
+        const items = grouped.get(t.thread)!;
+        return {
+          key: t.thread,
+          title: items.at(-1)?.question || t.question,
+          meta: time(t.created) + " · " + items.length + " soru",
+          content: items,
+          active: current === t.thread,
+        };
+      })
+    : guestThreads.map((items, i) => ({
+        key: String(i),
+        title: items[0].question,
+        meta: items.length + " soru",
+        content: items,
+        active: guestIndex === i,
+      }));
+  const results = history.filter((h) =>
+    h.content.some((m) =>
+      (m.question + " " + m.answer)
+        .toLocaleLowerCase("tr")
+        .includes(term.trim().toLocaleLowerCase("tr")),
+    ),
+  );
+  function switchChat(key: string) {
+    if (student) select(key);
+    else setGuestIndex(key === "" ? -1 : Number(key));
+    show("");
+    type("");
+    search("");
+  }
   return (
     <article
       className={compact ? "chat messenger" : "messenger fullChat"}
       aria-label="Staj sohbeti"
     >
-      <div className="row between">
+      <div className="chatHead">
+        <MessagesSquare size={24} />
         <h3>{chair ? "Öğrenci yazışmaları" : "Staj asistanı"}</h3>
+        {!chair && (
+          <button
+            aria-label="Yeni sohbet"
+            disabled={loading}
+            onClick={() => switchChat("")}
+          >
+            <Plus size={17} /> Yeni
+          </button>
+        )}
         {close && (
           <button className="light" onClick={close} aria-label="Sohbeti kapat">
-            ×
+            <X size={17} />
           </button>
         )}
       </div>
@@ -273,7 +344,7 @@ export function Conversation({
           </label>
         </>
       )}
-      {v.user && (
+      {chair && (
         <div className="threadPicker">
           <select
             aria-label="Konuşma geçmişi"
@@ -284,7 +355,6 @@ export function Conversation({
               show("");
             }}
           >
-            {!chair && <option value="">Yeni sohbet</option>}
             {chair && !threads.length && (
               <option value="">Yazışma bulunamadı</option>
             )}
@@ -295,19 +365,6 @@ export function Conversation({
               </option>
             ))}
           </select>
-          {student && (
-            <button
-              className="light"
-              disabled={loading}
-              onClick={() => {
-                select("");
-                type("");
-                show("");
-              }}
-            >
-              + Yeni
-            </button>
-          )}
         </div>
       )}
       {chair && last && (
@@ -319,8 +376,8 @@ export function Conversation({
         {!chair && !messages.length && !guest.length && (
           <>
             <div className="assistantLine">
-              Merhaba! Staj başvurusu, tarihler ve belgeler hakkında soru
-              sorabilirsiniz.
+              <b>BAÜN · Staj asistanı</b>Merhaba! Başvuru, teslim tarihleri veya
+              staj defteriyle ilgili ne öğrenmek istersin?
             </div>
             <div className="starter">
               {[
@@ -408,8 +465,59 @@ export function Conversation({
                 }
               }}
             />
-            <button disabled={loading || !draft.trim()}>Gönder</button>
+            <button aria-label="Gönder" disabled={loading || !draft.trim()}>
+              <Send size={19} />
+            </button>
           </form>
+          <section className="recentChats">
+            <button
+              className="historyToggle"
+              aria-expanded={expanded}
+              onClick={() => expand(!expanded)}
+            >
+              <History size={17} />
+              Geçmiş sohbetler ({history.length})<ChevronDown size={17} />
+            </button>
+            {expanded && (
+              <div className="historyItems">
+                {!history.length ? (
+                  <small>
+                    {student
+                      ? "Yeni sohbetlerin burada görünecek."
+                      : "Bu oturumdaki konuşmalar burada görünür."}
+                  </small>
+                ) : (
+                  <>
+                    {(!compact || history.length > 2) && (
+                      <input
+                        type="search"
+                        placeholder="Sohbetlerde ara"
+                        aria-label="Sohbetlerde ara"
+                        value={term}
+                        onChange={(e) => search(e.target.value)}
+                      />
+                    )}
+                    {!results.length && (
+                      <small>Eşleşen sohbet bulunamadı.</small>
+                    )}
+                    {results.map((h) => (
+                      <button
+                        key={h.key}
+                        disabled={loading}
+                        title={h.title}
+                        aria-pressed={h.active}
+                        onClick={() => switchChat(h.key)}
+                      >
+                        <MessageCircle size={16} />
+                        <div>{h.title}</div>
+                        <small>{h.meta}</small>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </section>
         </>
       )}
     </article>

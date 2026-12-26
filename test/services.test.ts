@@ -18,3 +18,18 @@ test("Kapsam dışında, takvim, kaynak ve benzer soru", () => {
     /Komisyon/,
   );
 });
+test("Akademik takvim değişiklikleri sessizce kabul edilmez", async () => {
+  const { checkIndex } = await import("../lib/academic");
+  const link =
+    '<a href="https://baunwebapi.balikesir.edu.tr/uploads/1787731251412.pdf"><b>2026-2027 Eğitim-Öğretim Yılı Akademik Takvimi</b></a>';
+  assert.equal(checkIndex(link), "known");
+  assert.equal(
+    checkIndex(
+      link +
+        link.replace("2026-2027", "2027-2028").replace("1787731251412", "222"),
+    ),
+    "changed",
+  );
+  assert.equal(checkIndex(link.replace("1787731251412", "123")), "changed");
+  assert.equal(checkIndex("<p>Bakım</p>"), "offline");
+});

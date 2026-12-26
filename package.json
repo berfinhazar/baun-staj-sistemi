@@ -10,8 +10,11 @@
     "test:flow": "node test/flow.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.0",
     "@napi-rs/canvas": "^1.2.1",
     "fflate": "0.8.4",
+    "lucide-react": "^1.96.0",
     "next": "16.5.1",
     "nodemailer": "10.6.4",
     "pdf-lib": "1.17.1",
@@ -25,6 +28,7 @@
     "@types/nodemailer": "8.0.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "5.9.3"

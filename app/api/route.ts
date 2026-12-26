@@ -1,3 +1,4 @@
+import { writeFileSync, renameSync, unlinkSync } from "node:fs";
 import { readFile as readDocument } from "node:fs/promises";
 import path from "node:path";
 import { catalog } from "../../lib/catalog";
@@ -12,6 +13,7 @@ import { inspect, notebook } from "../../lib/vision";
 import { ids, compare, parseDate } from "../../lib/rules";
 import { chatReply, review, chatModel } from "../../lib/chat";
 import { flush, smtp, telegram } from "../../lib/services";
+import { PDFDocument } from "pdf-lib";
 import { after } from "next/server";
 export const runtime = "nodejs";
 const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
@@ -187,6 +189,10 @@ export async function GET(req: NextRequest) {
           );
     return {
       ...r,
+      originalRequest:
+        u.admin === 2
+          ? undefined
+          : one("SELECT reason FROM originals WHERE app=?", r.id)?.reason,
       report: blind ? "" : r.report,
       files: JSON.stringify(files),
       file,
@@ -604,6 +610,37 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+    let bookId = 0;
+    let corrections = "";
+    if (action === "return" && u.admin === 1) {
+      const b = one(
+        "SELECT id,data FROM files WHERE app=? AND kind='Defter' ORDER BY id DESC LIMIT 1",
+        id,
+      );
+      if (!b || !note) return fail("Defter ve düzeltme gerekçesi gerekli.");
+      bookId = Number(b.id);
+      const total = (
+        await PDFDocument.load(b.data as Uint8Array)
+      ).getPageCount();
+      const pages = get("pages")
+        .split(",")
+        .map((x) => x.trim());
+      if (
+        pages.length > 100 ||
+        pages.some(
+          (x) =>
+            !/^\d+(-\d+)?$/.test(x) ||
+            +x.split("-")[0] < 1 ||
+            +x.split("-")[0] > +x.split("-").at(-1)! ||
+            +x.split("-").at(-1)! > total,
+        )
+      )
+        return fail(
+          "Defter " + total + " sayfa. Sayfa numarası veya aralık girin.",
+        );
+      corrections =
+        "Düzeltilecek sayfalar (" + pages.join(", ") + ") · " + note;
+    }
     const doc = ["Defter", "Onay", "Sicil"].includes(action)
       ? await readFile(form, action)
       : null;
@@ -629,6 +666,25 @@ export async function POST(req: NextRequest) {
         }
         return fail();
       }
+      if (action === "requestOriginal" && note && !is("done", "finalized")) {
+        if (
+          !run(
+            "INSERT OR IGNORE INTO originals(app,reason) VALUES(?,?)",
+            id,
+            note,
+          ).changes
+        )
+          return fail("Önceki talep açık.");
+        return move(r.status as Stage, "Belge aslı istendi · " + note);
+      }
+      if (
+        action === "originalReceived" &&
+        run("DELETE FROM originals WHERE app=?", id).changes
+      )
+        return move(r.status as Stage, "Belge aslı komisyona teslim edildi.");
+      const pendingOriginal = one("SELECT app FROM originals WHERE app=?", id);
+      if (pendingOriginal && ["approve", "finalize"].includes(action))
+        return fail("Önce belge aslının teslimini kaydedin.");
       if (is("review", "appeal")) {
         if (
           action === "approve" &&
@@ -644,9 +700,9 @@ export async function POST(req: NextRequest) {
         return move("active");
       }
       if (is("book", "accepted", "redo", "active")) {
-        if (action === "receive") {
+        if (action === "receive" && !r.received) {
           run("UPDATE apps SET received=1 WHERE id=?", id);
-          return success;
+          return move(r.status as Stage, "Mühürlü sicil zarfı teslim alındı.");
         }
         if (action === "Sicil" && doc && r.received) {
           save(id, doc);
@@ -654,9 +710,46 @@ export async function POST(req: NextRequest) {
         }
       }
       if (is("book") && action === "accept") return move("accepted");
-      if (is("book") && action === "return" && note) return move("redo", note);
-      if (is("accepted") && action === "transfer" && r.received)
+      if (
+        is("book") &&
+        action === "return" &&
+        corrections &&
+        one(
+          "SELECT MAX(id) AS latest FROM files WHERE app=? AND kind='Defter'",
+          id,
+        )?.latest === bookId
+      )
+        return move("redo", corrections);
+      if (is("accepted") && action === "finalize" && r.received)
+        return move("finalized");
+      if (is("finalized") && action === "transfer" && r.received) {
+        const folder = process.env.ADVISOR_SYNC_DIR?.trim();
+        if (folder) {
+          const tmp = path.join(
+            folder,
+            ".staj-" + randomBytes(10).toString("hex") + ".tmp",
+          );
+          try {
+            const finished = all(
+              select + "WHERE status='done' OR apps.id=? ORDER BY apps.id",
+              id,
+            ) as unknown as RecordRow[];
+            writeFileSync(tmp, spreadsheet(finished), {
+              flag: "wx",
+              mode: 0o600,
+            });
+            renameSync(tmp, path.join(folder, "BAUN-Staj-Danisman.xlsx"));
+          } catch {
+            try {
+              unlinkSync(tmp);
+            } catch {}
+            return fail(
+              "Danışman Excel dosyası güncellenemedi. Klasörü ve dosya izinlerini kontrol edip tekrar aktarın.",
+            );
+          }
+        }
         return move("done");
+      }
       return fail();
     });
   } catch {
