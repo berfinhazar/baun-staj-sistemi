@@ -339,9 +339,14 @@ function clarify(q: string) {
     return "Hangi işlem veya belgeyi soruyorsunuz? Örneğin “Defteri ne zaman yüklerim?” diye sorabilirsiniz.";
   return "";
 }
-export async function chatReply(q: string, owner: number, thread: string) {
+export async function chatReply(
+  q: string,
+  owner: number,
+  thread: string,
+  previous = "",
+) {
   if (!owner) {
-    const answer = local(q, [], "") || clarify(q);
+    const answer = local(q, [], previous) || clarify(q);
     return {
       answer:
         answer ||
@@ -436,7 +441,8 @@ export async function chatReply(q: string, owner: number, thread: string) {
     );
     if (!answer)
       run(
-        "INSERT INTO notes(owner,message) VALUES(1,?)",
+        "INSERT INTO notes(owner,thread,message) VALUES(1,?,?)",
+        conversation,
         "Yanıt bekleyen soru · " + q.slice(0, 100),
       );
   });
@@ -493,8 +499,9 @@ export function review(
       id,
     );
     run(
-      "INSERT INTO notes(owner,message) VALUES(?,?)",
+      "INSERT INTO notes(owner,thread,message) VALUES(?,?,?)",
       q.owner,
+      q.thread,
       notice +
         " “" +
         String(q.question).slice(0, 80) +

@@ -9,7 +9,7 @@ import { all, one, run, atomic, advance, ready } from "../../lib/db";
 import { samples, spreadsheet } from "../../lib/documents";
 import { type RecordRow, type Stage } from "../../lib/shared";
 
-import { inspect, notebook } from "../../lib/vision";
+import { inspect, notebook, readDiary } from "../../lib/vision";
 import { ids, compare, parseDate } from "../../lib/rules";
 import { chatReply, review, chatModel } from "../../lib/chat";
 import { flush, smtp, telegram } from "../../lib/services";
@@ -210,6 +210,10 @@ export async function GET(req: NextRequest) {
     u.id,
   );
   const office = u.admin === 1;
+  const inbox = all(
+    "SELECT n.id,n.message,n.created,n.seen,n.thread,o.channel,o.state FROM notes n LEFT JOIN outbox o ON n.id=o.note WHERE owner=? ORDER BY n.id DESC LIMIT 100",
+    u.id,
+  );
   return NextResponse.json(
     {
       versions,
@@ -226,13 +230,17 @@ export async function GET(req: NextRequest) {
         Number(office),
         u.id,
       ),
-      notes: all(
-        "SELECT message,channel,state FROM notes n LEFT JOIN outbox o ON n.id=o.note WHERE owner=? ORDER BY n.id DESC LIMIT 30",
+      inbox,
+      unread: one(
+        "SELECT count(*) AS n FROM notes WHERE owner=? AND seen IS NULL",
         u.id,
-      ).map(
-        (n) =>
-          n.message + (n.channel ? " · " + n.channel + " / " + n.state : ""),
-      ),
+      )?.n,
+      notes: inbox
+        .slice(0, 30)
+        .map(
+          (n) =>
+            n.message + (n.channel ? " · " + n.channel + " / " + n.state : ""),
+        ),
     },
     { headers: { "Cache-Control": "no-store" } },
   );
@@ -324,10 +332,26 @@ export async function POST(req: NextRequest) {
     if (action === "ask") {
       if (!note) return fail("Bir soru yazın.");
       return NextResponse.json(
-        await chatReply(note, u && !u.admin ? Number(u.id) : 0, get("thread")),
+        await chatReply(
+          note,
+          u && !u.admin ? Number(u.id) : 0,
+          get("thread"),
+          get("previous").slice(0, 600),
+        ),
       );
     }
     if (!u) return fail("Tekrar giriş yapın.", 401);
+    if (action === "seen" || action === "seenAll") {
+      if (!Number.isSafeInteger(id) || id < 1) return fail();
+      run(
+        "UPDATE notes SET seen=CURRENT_TIMESTAMP WHERE owner=? AND seen IS NULL AND id " +
+          (action === "seen" ? "=" : "<=") +
+          " ?",
+        u.id,
+        id,
+      );
+      return success;
+    }
     if (action === "share" && u.admin === 1) {
       run("DELETE FROM advisor");
       const token = randomBytes(32).toString("hex");
@@ -582,14 +606,17 @@ export async function POST(req: NextRequest) {
         ? success
         : fail("Yanıtı kontrol edin. Değişmiş bir kaydı tekrar açın.");
     }
-    if (action === "summarize" && u.admin) {
+    if (["summarize", "diary"].includes(action) && u.admin === 1) {
       const f = one(
         "SELECT id,data FROM files WHERE app=? AND kind='Defter' ORDER BY id DESC",
         id,
       );
       if (!f) return fail();
       try {
-        const summary = await notebook(Buffer.from(f.data as Uint8Array));
+        const buffer = Buffer.from(f.data as Uint8Array);
+        const summary =
+          action === "diary" ? readDiary(buffer) : notebook(buffer);
+        const result = await summary;
         if (
           f.id !==
           one(
@@ -601,12 +628,14 @@ export async function POST(req: NextRequest) {
         run(
           "INSERT OR REPLACE INTO books VALUES(?,?)",
           id,
-          JSON.stringify(summary),
+          JSON.stringify(result),
         );
         return success;
       } catch {
         return fail(
-          "Özet üretilemedi. PDF ve Ollama bağlantısını kontrol edin, tekrar deneyin.",
+          action === "diary"
+            ? "Metin katmanında numaralı gün kayıtları bulunamadı. Taranmış PDF için yerel modeli kullanın."
+            : "Özet üretilemedi. Ollama bağlantısını kontrol edin veya günlük kayıtlarını açın.",
         );
       }
     }

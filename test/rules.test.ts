@@ -136,3 +136,27 @@ test("PDF metni ve on sentetik senaryo", () => {
     );
   }
 });
+test("Yönerge istisnaları, öğrenci telefonu, onay ve yaz dönemi sınırları", () => {
+  assert.equal(inspect(4, { mobile: "+90 (266) 123 45 67" }), "FAIL");
+  assert.equal(inspect(4, { mobile: "+90 (532) 123 45 67" }), "OK");
+  assert.equal(
+    inspect(8, { companyMail: "yanlış", companyMailStamp: "a@b.tr" }),
+    "FAIL",
+  );
+  assert.equal(
+    inspect(8, { companyMail: "yok", companyMailStamp: "a@b.tr" }),
+    "OK",
+  );
+  assert.equal(inspect(21, { approval: "11/07/2026" }), "FAIL");
+  assert.equal(windowCheck("2024-06-14", "2024-07-17", false).ok, false);
+  assert.equal(inspect(0, { corner: "EK-1", title: "term" }), "FAIL");
+  assert.equal(
+    evaluate(
+      { ...example, corner: "EK-1", title: "term" },
+      "2026-07-10",
+      "test",
+    ).excluded,
+    false,
+  );
+  assert.equal(inspect(20, { bossSign: "?" }), "UNCERTAIN");
+});

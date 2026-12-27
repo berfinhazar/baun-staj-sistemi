@@ -60,6 +60,16 @@ export type View = {
   questions: Question[];
   address: string;
   notes: string[];
+  inbox?: {
+    id: number;
+    message: string;
+    created: string | null;
+    seen: string | null;
+    thread: string | null;
+    channel: string | null;
+    state: string | null;
+  }[];
+  unread?: number;
   today: string;
 };
 export const templates = [

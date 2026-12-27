@@ -109,9 +109,34 @@ try {
   await planner.locator("main form button").first().click();
   await planner.locator("input[name=start]").waitFor();
   assert.equal(await planner.locator("input[name=start]").inputValue(), start);
+  await planner.locator("input[name=start]").fill("2026-08-03");
+  assert.equal(
+    await planner.locator("input[name=end]").inputValue(),
+    "2026-08-28",
+  );
+  await planner.getByLabel("Cumartesi çalışıyorum").check();
+  assert.equal(
+    await planner.locator("input[name=end]").inputValue(),
+    "2026-08-25",
+  );
+  await planner.getByLabel("Ücretli staj").check();
+  assert.equal(await planner.locator("input[type=file]").count(), 3);
   await planner.close();
   await login(user, "ogrenci1", "Demo-1");
   await login(admin, "hoca", "Demo-hoca");
+  await user.locator(".journey").first().waitFor();
+  await admin.locator(".queue").waitFor();
+  for (const w of [320, 390, 768, 844, 1024, 1280]) {
+    for (const p of [user, admin]) {
+      await p.setViewportSize({ width: w, height: 844 });
+      assert.ok(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+        "Panel genişliği " + w + " " + (p === user ? "öğrenci" : "hoca"),
+      );
+    }
+  }
+  await user.setViewportSize({ width: 390, height: 844 });
+  await admin.setViewportSize({ width: 1280, height: 914 });
   await user.screenshot({ path: "docs/ogrenci.png" });
   await admin.screenshot({ path: "docs/komisyon.png" });
   await admin.getByLabel("Başvuru ara").fill("olmayanfirma000");
@@ -160,6 +185,16 @@ try {
   await user.screenshot({ path: "docs/gecmis.png", fullPage: true });
   await user.getByRole("button", { name: "Bildirimler" }).click();
   assert.match(await user.locator("main").innerText(), /Komisyon güncelledi/);
+  await user
+    .locator(".notice")
+    .filter({ hasText: "Komisyon güncelledi" })
+    .first()
+    .getByText("Yazışmaları aç")
+    .click();
+  await user.locator(".corrected").waitFor();
+  await user.getByRole("button", { name: "Bildirimler" }).click();
+  await user.getByText("Tümünü okundu işaretle").click();
+  await user.getByText("Okunmamış (0)").waitFor();
   console.log(
     "İki ayrı hesapta sohbet, düzeltme, onay, geçmiş ve bildirim doğrulandı.",
   );

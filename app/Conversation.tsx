@@ -156,15 +156,17 @@ export function Conversation({
   refresh,
   close,
   compact = false,
+  initialThread = null,
 }: {
   v: View;
   refresh: () => Promise<void>;
   close?: () => void;
   compact?: boolean;
+  initialThread?: string | null;
 }) {
   const chair = v.user?.admin === 1,
     student = v.user?.admin === 0;
-  const [active, select] = useState<string | null>(null),
+  const [active, select] = useState<string | null>(initialThread),
     [draft, type] = useState(""),
     [filter, find] = useState(""),
     [pendingOnly, only] = useState(false);
@@ -261,6 +263,7 @@ export function Conversation({
   async function ask(text: string) {
     if (!text.trim() || loading) return;
     const d = new FormData();
+    if (!student) d.set("previous", guest.at(-1)?.question || "");
     d.set("thread", current);
     d.set("note", text.trim());
     send(text.trim());

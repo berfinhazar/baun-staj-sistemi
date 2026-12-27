@@ -27,3 +27,11 @@ Planlayıcı açıldığında sunucu, yayımlanan son takvimi ve incelenen PDF�
 Danışman tablosu varsayılan olarak uygulama içinde çalışır. Kurumun yetkilendirdiği, yalnız bu uygulamaya ayrılmış eşitlenen bir klasör varsa sunucunun .env.local dosyasına ADVISOR_SYNC_DIR için mutlak klasör yolu verilebilir. Her aktarım BAUN-Staj-Danisman.xlsx dosyasını tamamlanan kayıtlarla yeniden oluşturur. Bu dosyaya elle veri eklemeyin. Paylaşım izinleri ve bulut eşitleme kurum tarafından yönetilir. Yazma başarısızsa aktarım tamamlanmaz.
 
 Eğitim prototipinde sentetik evrak kullanılır. Orijinal geçmiş soru arşivi, yetkili kurum hesabı ve veri saklama politikası gerçek kullanımdan önce sağlanmalıdır. Modelin önerisini komisyon değerlendirir. e-Devlet ile not verme görüşmede bir öneri olarak geçmiştir. Uygulama anlatılan mevcut mühürlü zarf sürecini kullanır.
+
+## Denetim ve izleme
+
+- Öğrenci takvimde seçtiği günü başvuruya taşır. Formda başlangıç veya cumartesi tercihi değişirse 20 iş gününe göre bitiş yeniden hesaplanır. Formdaki gerçek bitiş tarihi farklıysa elle yazılabilir. Gecikme uyarısı istisna veya kabul kararı vermez.
+- Öğrenci başvuru aşamasını, zaman sıralı işlemleri ve en güncel onay belgesini panelde görür. Yeni bildirimlerde tarih ve okunma durumu saklanır. Yanıt bildiriminden ilgili konuşma açılır. Eski bildirimlerin tarih ve konuşma alanları boş kalabilir.
+- Başkan ve ikinci üye son EK-1 sürümünü ayrı değerlendirir. İlerleme sayacı tek üyenin seçimlerini gösterir. Kararlar kaydedilmeden ekran kapatılırsa bu seçimler korunmaz. İki değerlendirmeden sonra son sürüme ait karşılaştırmalar açılır.
+- Başkanın karşılaştırma raporu mevcut filtrelere uyar. CSV dosyasına yalnızca madde numarası, adı ve sayımlar yazılır. Uyum oranının paydası uyumlu ve farklı kararların toplamıdır. Uzlaşma bulunmayan maddeler, belirsiz model sonuçları ve kapsam dışı formlar orana dahil edilmez.
+- Metin katmanlı defterlerde **PDF’den günlük kayıtlarını çıkar** seçeneği sayfa numaralı alıntılar verir. Tekrarlanan sayfa metinlerini, numaraları ve okunamayan gün başlıklarını işaretler. Bunlar birer kontrol ipucudur. Taranmış, metinsiz sayfalar görsel model veya komisyon tarafından incelenir.

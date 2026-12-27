@@ -169,6 +169,7 @@ export async function inspect(
         .replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .slice(0, 3400);
+      layer = printed(text);
     } else throw Error("Unsupported");
     const f: Fields = await infer(
       schema,
@@ -198,9 +199,12 @@ export async function inspect(
       ...evaluate(
         layer,
         uploaded,
-        "Yerel model yanıt vermedi. Sadece okunabilen PDF alanları değerlendirildi. PDF veya JPG ve Ollama hizmetini kontrol edin.",
+        "Yerel model yanıt vermedi. Yalnızca okunabilen metin alanları değerlendirildi. Görsel kontroller için komisyon incelemesi gerekiyor.",
       ),
       hashes,
+      readStart: layer.start,
+      readEnd: layer.end,
+      readPaid: layer.paid,
     };
   }
 }
@@ -214,6 +218,22 @@ const summary = z.object({
   coverage: z.string(),
   flags: z.array(z.string()),
 });
+import { excerpts } from "./excerpts";
+export async function readDiary(data: Buffer) {
+  const pdf = await open(data);
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((x) => ("str" in x ? x.str : "")).join(" "));
+      page.cleanup();
+    }
+    return excerpts(pages);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
 export async function notebook(data: Buffer) {
   const pdf = await open(data);
   const notes: string[] = [],

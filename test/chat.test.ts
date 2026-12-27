@@ -221,3 +221,16 @@ test("Konu değiştiğinde öğrenci ve misafir staja yönlendirilir, komisyona 
     "Lütfen stajla ilgili bir soru sorun.",
   );
 });
+test("Misafir takip sorusu önceki konuyu kullanır, veritabanına yazılmaz", async () => {
+  const count = () => one("SELECT COUNT(*) n FROM questions")?.n;
+  const n = count();
+  const result = await chatReply(
+    "Peki ücretsiz?",
+    0,
+    "",
+    "Ücretli staj için hangi belgeler gerekli?",
+  );
+  assert.match(result.answer, /EK-3/);
+  assert.doesNotMatch(result.answer, /EK-2/);
+  assert.equal(count(), n);
+});

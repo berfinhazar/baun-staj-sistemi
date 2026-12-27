@@ -162,6 +162,12 @@ try {
   assert.ok(advisorXml.includes(data.company));
   await post(admin, "transfer", { id }, false);
   assert.equal((await state(s)).rows[0].status, "done");
+  await post(member, "diary", { id }, false);
+  await post(admin, "diary", { id });
+  const diary = JSON.parse((await state(admin)).rows[0].summary);
+  assert.equal(diary.notes.length, 10);
+  assert.match(diary.coverage, /10 . 20/);
+  assert.match(diary.flags.join(" "), /11, 12/);
   if (process.env.TEST_MODEL) {
     await post(admin, "summarize", { id });
     const summary = JSON.parse((await state(admin)).rows[0].summary);
@@ -190,6 +196,16 @@ try {
   await post(s, "ask", { note });
   const q = (await state(admin)).questions[0];
   await post(admin, "answer", { id: q.id, note: "Örnek cevap" });
+  const before = await state(s);
+  const lastNote = before.inbox[0];
+  assert.equal(lastNote.thread, q.thread);
+  assert.ok(lastNote.created && before.unread > 0);
+  await post(other, "seen", { id: lastNote.id });
+  assert.equal((await state(s)).unread, before.unread);
+  await post(s, "seen", { id: lastNote.id });
+  assert.equal((await state(s)).unread, before.unread - 1);
+  await post(s, "seenAll", { id: lastNote.id });
+  assert.equal((await state(s)).unread, 0);
   assert.match(
     (await (await post(s, "ask", { note })).json()).answer,
     /Örnek cevap/,

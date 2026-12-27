@@ -43,6 +43,16 @@ CREATE TRIGGER IF NOT EXISTS queue AFTER INSERT ON notes BEGIN
 END;
 INSERT OR IGNORE INTO settings VALUES(1,'buro@example.test');`);
 atomic(() => {
+  const noteFields = new Set(
+    all("PRAGMA table_info(notes)").map((x) => x.name),
+  );
+  for (const field of ["created", "seen", "thread"])
+    if (!noteFields.has(field))
+      db.exec("ALTER TABLE notes ADD COLUMN " + field + " TEXT");
+  db.exec(`CREATE TRIGGER IF NOT EXISTS stamp_note AFTER INSERT ON notes BEGIN
+    UPDATE notes SET created=CURRENT_TIMESTAMP WHERE id=NEW.id;
+  END;
+  CREATE INDEX IF NOT EXISTS notes_inbox ON notes(owner,seen,id);`);
   const existing = new Set(
     all("PRAGMA table_info(questions)").map((x) => x.name),
   );

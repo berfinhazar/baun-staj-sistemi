@@ -2,9 +2,9 @@
 
 | Deneme | Gözlenen sonuç |
 |---|---|
-| npm test | 8 test geçti. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
+| npm test | 20 test geçti. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
 | npm run build | Next.js üretim derlemesi ve TypeScript geçti. Node SQLite için deneysel özellik uyarısı verdi. |
-| TEST_MODEL=1 npm run test:flow | Geçici veritabanında öğrenci, başka öğrenci, başkan ve ikinci üye senaryosu geçti. |
+| npm run test:flow | Geçici veritabanında öğrenci, başka öğrenci, başkan ve ikinci üye senaryosu geçti. |
 | Ön kontrol | İmzasız senaryo reddedildi, itiraz ve yeniden yükleme işlendi. Rıza olmadan ve ücretli başvuruda Ek-2 olmadan gönderim engellendi. |
 | Yetkiler | Başkasının dosyası ve öğrenciye kapalı sicil fişi erişimi engellendi. İkinci üye onay veremedi. |
 | Komisyon | Bir farkla 24 uzlaşılan madde karşılaştırıldı. Önceki kararlar ikinci üyeye açılmadı. |
@@ -14,7 +14,11 @@
 | node test/ui.mjs | Chrome ile 1360×960 masaüstü ve 390×844 mobil sayfa, öğrenci ve başkan girişi kontrol edildi. |
 | Asistan | Kapsam dışı IMEI sorusu kapandı. Bilinmeyen staj sorusu başkana iletildi. Yanıt sonraki soruda kullanıldı. |
 
-## Yerel model denemesi
+## Son model kontrolü
+
+Ayrı çalıştırılan `TEST_MODEL=1 npm run test:flow` denemesinde yerel Ollama süresinde yanıt vermedi. PDF’den alınan on satır bir model özeti olmadığı için model doğrulaması geçmedi. Metin katmanlı defterler için gün ve sayfa numarasıyla kaynak gösterimi ayrıca test edildi. Canlı servis doğrulaması ile sentetik test sonuçları ayrı değerlendirilmelidir.
+
+## Önceki sürümde yerel model denemesi
 
 Ollama üzerinde Qwen3-VL 2B ile bir sentetik PDF başvuru ve bir sayfalık defter test edildi. Eğitim senaryosu kapalıydı. EK-1 için PDF metni ve görsel model birlikte 21 doğru, 2 yanlış, 2 belirsiz karar üretti. Bunlar modelin verdiği kararların dağılımıdır. Doğruluk oranı olarak yorumlanamaz.
 
@@ -24,4 +28,10 @@ Gerçek belge seti, uzun defter performansı, kurum SMTP kutusu, gerçek Telegra
 
 ## Belge ve sohbet güncellemesi
 
-11 otomatik test geçti. Belge Merkezi ve SSS üzerinden indirilen onar dosya yerel üniversite kopyalarıyla bayt düzeyinde eşleşti. İki ayrı tarayıcı hesabında doğru, yanlış, düzeltme, sayfa yenileme ve bildirimler doğrulandı. [Öğrenci sohbeti](sohbet.png) ve [komisyon yazışmaları](yazismalar.png) örnek ekranları eklendi. OpenAI istek gövdesi ve yanıt ayrıştırması sahte servis yanıtıyla sınandı. Gerçek API anahtarı kullanılmadı.
+Belge Merkezi ve SSS üzerinden indirilen onar dosya yerel üniversite kopyalarıyla bayt düzeyinde eşleşti. İki ayrı tarayıcı hesabında doğru, yanlış, düzeltme, sayfa yenileme ve bildirimler doğrulandı. [Öğrenci sohbeti](sohbet.png) ve [komisyon yazışmaları](yazismalar.png) örnek ekranları eklendi. OpenAI istek gövdesi ve yanıt ayrıştırması sahte servis yanıtıyla sınandı. Gerçek API anahtarı kullanılmadı.
+
+## Son tarayıcı kontrolleri
+
+`node test/audit.mjs` iki ayrı tarayıcı oturumunda aynı formu bağımsız değerlendirir. 22. maddede farklı karar verildi. Tek uyuşmazlık filtrelendi, 25 satırlık CSV'de öğrenci adı ve numarası görülmedi. [Örnek rapor](denetim-raporu.png).
+
+`node test/conversations.mjs` öğrenci ve başkan panellerini 320, 390, 768, 844, 1024 ve 1280 piksel genişlikte yatay taşma için sınar. Cumartesi seçimi, ücretli belgeleri, 20 dosya indirmesi, sohbet geçmişi, bildirimden ilgili konuşmaya geçiş ve okunma sayacı doğrulandı.
