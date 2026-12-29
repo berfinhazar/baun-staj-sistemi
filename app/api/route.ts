@@ -221,6 +221,7 @@ export async function GET(req: NextRequest) {
           versions,
           demo,
           setup: !!setupCode(),
+          chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
           mail: accounts.canMail(),
           today: today(),
           rows: [],

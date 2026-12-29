@@ -33,6 +33,25 @@ export const personal = (s: string) =>
     s.replace(/adım adım/giu, ""),
   );
 
+function named(owner: number, text: string) {
+  const inside = new Set(normalize(text).split(" "));
+  const common = new Set(
+    "yazilim bilisim teknoloji teknolojileri bilgisayar muhendislik sanayi ticaret limited sirketi anonim".split(
+      " ",
+    ),
+  );
+  return [
+    String(one("SELECT name FROM users WHERE id=?", owner)?.name || ""),
+    ...all("SELECT company FROM apps WHERE owner=?", owner).map((r) =>
+      String(r.company || ""),
+    ),
+  ].some((s) =>
+    normalize(s)
+      .split(" ")
+      .some((w) => w.length > 3 && !common.has(w) && inside.has(w)),
+  );
+}
+
 export const pending =
   "Bu sorunun yanıtı kaynaklarda bulunamadı. Komisyona ilettim.";
 const tokens = (s: string) =>
@@ -450,7 +469,9 @@ export async function chatReply(
         owner,
       )?.n,
     );
-    if (used < 20 && !personal(q) && !personal(context)) {
+    // Öğrencinin adı, firması veya numarası geçen soru dışarı gitmez.
+    const known = named(owner, q + " " + context + " " + memory);
+    if (used < 20 && !known && !personal(q) && !personal(context)) {
       const shared = all(
         "SELECT question,answer FROM questions WHERE verified=1 AND shared=1 AND answer!='' ORDER BY updated DESC,id DESC LIMIT 100",
       )

@@ -41,7 +41,7 @@ function Password({ name = "password", label = "Parola", fresh = false }) {
     </label>
   );
 }
-export function Notice({ demo }: { demo?: boolean }) {
+export function Notice({ demo, cloud }: { demo?: boolean; cloud?: boolean }) {
   return (
     <>
       <p>
@@ -60,6 +60,14 @@ export function Notice({ demo }: { demo?: boolean }) {
         isteyebilirsiniz. Onaylanmış staj kayıtları, Ayarlar’da belirlenen
         saklama süresi dolunca komisyonca silinir.
       </p>
+      {cloud && (
+        <p>
+          Staj asistanına yazdığınız uygun sorular ve o sohbetin son kısa
+          bölümü, yanıt için yurt dışındaki OpenAI hizmetine gönderilir. Adınız,
+          numaranız ve belgeleriniz gönderilmez. Sorularınıza kişisel bilgi
+          yazmayın.
+        </p>
+      )}
       {demo && <p>Bu eğitim ortamına yalnızca kurgu belge yükleyin.</p>}
     </>
   );
@@ -170,7 +178,7 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
             <>
               <details>
                 <summary>Aydınlatma metni</summary>
-                <Notice demo={v.demo} />
+                <Notice demo={v.demo} cloud={!!v.chatModel} />
               </details>
               <label className="tick">
                 <input name="informed" type="checkbox" required /> Aydınlatma

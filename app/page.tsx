@@ -717,7 +717,7 @@ export default function Page() {
             </article>
             <details className="privacy">
               <summary>Veri işleme ve gizlilik</summary>
-              <Notice demo={v.demo} />
+              <Notice demo={v.demo} cloud={!!v.chatModel} />
             </details>
           </>
         )}
@@ -1090,7 +1090,7 @@ export default function Page() {
               </p>
               <details>
                 <summary>Aydınlatma metni</summary>
-                <Notice demo={v.demo} />
+                <Notice demo={v.demo} cloud={!!v.chatModel} />
               </details>
               <label>
                 <input name="read" required type="checkbox" /> Aydınlatma

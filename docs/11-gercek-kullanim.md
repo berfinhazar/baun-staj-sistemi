@@ -16,6 +16,10 @@ Anahtar ilk açılışta `staj.sqlite.key` dosyasına yazılır. Veritabanıyla 
 
 `npm run backup` şifreli bir kopya oluşturur. Silinen bir öğrencinin verisi eski yedeklerde kalır, yedekleri de düzenli silin.
 
+## Eski kayıtları taşıma
+
+Sunucuyu durdurun, `npm run backup` ile yedek alın, ardından `node scripts/tasi.mjs "<eski staj.sqlite yolu>"` çalıştırın. Eski dosya değişmez, yeni kopyadaki hesaplar korunur. Eski demo başkanın kayıtları yeni başkana geçer. `@example.test` hesapları taşınır ama giriş yapamaz. Ayarlar’daki **Örnek hesap ve kayıtları sil** düğmesi bu kayıtları kaldırır.
+
 ## Veri silme
 
 - Onaylanmış stajı olmayan öğrenci hesabını Ayarlar’dan hemen siler.
@@ -30,6 +34,6 @@ Anahtar ilk açılışta `staj.sqlite.key` dosyasına yazılır. Veritabanıyla 
 1. Uygulama yalnız `127.0.0.1` adresini dinler. Önüne HTTPS sağlayan bir ters vekil sunucu koyun ve `X-Forwarded-Proto` ile `X-Forwarded-For` başlıklarını iletin.
 2. `STAJ_KEY` değerini ayarlayın, yedeği ve geri yüklemeyi deneyin.
 3. SMTP’yi açın. Böylece e-posta adresleri doğrulanır.
-4. `OPENAI_API_KEY` boş kalsın.
+4. `OPENAI_API_KEY` alanını boş bırakın veya kurumdan onay alın. Açıkken öğrencinin sorusu ve o sohbetin kısa bölümü yurt dışındaki OpenAI’ye gider. Adı, firması, numarası veya e-postası geçen soru gönderilmez, ama süzgeç her kişisel bilgiyi yakalayamaz.
 5. Ayarlar’dan örnek kayıtları silin ve büro adresini girin.
 6. Aydınlatma metnini üniversitenin hukuk veya KVKK birimine onaylatın.

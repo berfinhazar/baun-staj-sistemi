@@ -235,3 +235,23 @@ test("Misafir takip sorusu önceki konuyu kullanır, veritabanına yazılmaz", a
   assert.doesNotMatch(result.answer, /EK-2/);
   assert.equal(count(), n);
 });
+test("Adı veya firması geçen soru OpenAI'ye gitmez", async () => {
+  const real = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "unit-test-only";
+  let sent = "";
+  globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+    sent += String(init?.body);
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    await chatReply("Pera firmasında defteri nasıl hazırlayayım?", 2, "");
+    await chatReply("Ben Deniz, defteri nasıl hazırlayayım?", 2, "");
+    assert.equal(sent, "");
+    await chatReply("Staj defterini nasıl hazırlayayım acaba?", 2, "");
+    assert.match(sent, /defterini/);
+    assert.doesNotMatch(sent, /Deniz|Pera|2023137/);
+  } finally {
+    globalThis.fetch = real;
+    process.env.OPENAI_API_KEY = "";
+  }
+});
