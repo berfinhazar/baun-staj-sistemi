@@ -26,6 +26,13 @@ const mail = createServer((socket) => {
         continue;
       }
       let reply = "250 OK";
+      if (line.startsWith("EHLO")) reply = "250-localhost\r\n250 AUTH PLAIN";
+      if (line.startsWith("AUTH"))
+        reply = Buffer.from(line.split(" ")[2] || "", "base64")
+          .toString()
+          .endsWith("\0dogru-sifre")
+          ? "235 OK"
+          : "535 Bad credentials";
       if (reading) reading = false;
       else if (line === "DATA") {
         reading = true;
@@ -180,7 +187,10 @@ async function plainServer() {
   await post(me, "", "forgot", { email: student.email }, false);
 
   for (const a of [
-    "staffAdd",
+    "staffInvite",
+    "mailbox",
+    "mailTest",
+    "mailOff",
     "temporary",
     "removeUser",
     "retain",
@@ -235,26 +245,51 @@ async function plainServer() {
   });
   assert.equal((await state(me, t)).user.must, 0);
 
-  const staff = await post(me, chair, "staffAdd", {
+  // E-posta kapalıyken davet kodu başkana gösterilir. Başka adresle çalışmaz.
+  const member = {
     name: "Üye Deneme",
     email: "uye@okul.example",
+    password: "kirmizi-cati-55",
+    informed: "on",
+  };
+  await post(me, "", "staffRequest", member);
+  await post(me, "", "staffRequest", member);
+  const wants = (await state(me, chair)).staff;
+  assert.equal(wants.length, 1);
+  assert.equal(wants[0].invited, 0);
+  await post(me, "", "staffJoin", { ...member, code: "" }, false);
+  const staff = await post(me, chair, "staffInvite", {
+    email: member.email,
+    name: member.name,
     role: "member",
   });
+  assert.match(staff.code, /^\w{4}-\w{4}-\w{4}$/);
+  await post(
+    me,
+    "",
+    "staffJoin",
+    { ...member, email: "baska@okul.example", code: staff.code },
+    false,
+  );
+  await post(me, "", "staffJoin", { ...member, code: "yanlis" }, false);
   const m = (
-    await post(me, "", "login", {
-      email: "uye@okul.example",
-      password: staff.password,
+    await post(me, "", "staffJoin", {
+      ...member,
+      role: "chair",
+      code: staff.code,
     })
   ).cookie;
-  await post(me, m, "password", {
-    current: staff.password,
-    password: "kirmizi-cati-55",
-  });
+  await post(me, "", "staffJoin", { ...member, code: staff.code }, false);
+  assert.equal((await state(me, m)).user.admin, 2);
+  assert.equal((await state(me, m)).staff, undefined);
   const seen = await state(me, m);
   assert.equal(seen.lead, true);
   assert.equal(seen.accounts, undefined);
   for (const a of [
-    "staffAdd",
+    "staffInvite",
+    "mailbox",
+    "mailTest",
+    "mailOff",
     "temporary",
     "removeUser",
     "retain",
@@ -373,6 +408,57 @@ async function mailServer() {
   assert.equal((await state(me, chair)).samples, 1);
   await post(me, chair, "removeSamples");
   assert.equal((await state(me, chair)).samples, 0);
+  // Davet kodu yalnız kişinin e-postasına gider, başkana gösterilmez.
+  const teacher = {
+    name: "Hoca Deneme",
+    email: "hoca@okul.example",
+    password: "kirmizi-cati-55",
+    informed: "on",
+  };
+  message = "";
+  const invited = await post(me, chair, "staffInvite", {
+    ...teacher,
+    role: "chair",
+  });
+  assert.equal(invited.code, undefined);
+  assert.match(message, /To: hoca@okul\.example/);
+  const key = message.match(/kodunuz (\w{4}-\w{4}-\w{4})/)[1];
+  const h = (await post(me, "", "staffJoin", { ...teacher, code: key })).cookie;
+  assert.equal((await state(me, h)).user.admin, 1);
+
+  // Hesap ancak deneme iletisi giderse kaydedilir. Şifre geri dönmez.
+  const box = {
+    user: "gonderen@okul.example",
+    host: "127.0.0.1",
+    port: mail.address().port,
+  };
+  const bad = await post(
+    me,
+    chair,
+    "mailbox",
+    { ...box, pass: "yanlis" },
+    false,
+  );
+  assert.match(bad.error, /uygulama şifresi/);
+  assert.equal((await state(me, chair)).mailbox.fixed, true);
+  await post(
+    me,
+    chair,
+    "mailbox",
+    { ...box, host: "10.0.0.1", pass: "x" },
+    false,
+  );
+  message = "";
+  await post(me, chair, "mailbox", { ...box, pass: "dogru-sifre" });
+  assert.match(message, /From: gonderen@okul\.example/);
+  assert.match(message, /To: baskan@okul\.example/);
+  const shown = await state(me, chair);
+  assert.deepEqual(shown.mailbox, { user: box.user, fixed: false });
+  assert.ok(!JSON.stringify(shown).includes("dogru-sifre"));
+  assert.ok(!readFileSync(join(dir, "b.sqlite")).includes("dogru-sifre"));
+  await post(me, chair, "mailTest");
+  await post(me, chair, "mailOff");
+  assert.equal((await state(me, chair)).mailbox.fixed, true);
   await halt(me);
 }
 try {

@@ -4,8 +4,11 @@
 
 - İlk başkan hesabı, sunucunun ekranında yazan kurulum koduyla açılır. Kod bir kez kullanılır.
 - Dışarıdan kayıt olan herkes öğrencidir. Komisyon yetkisini yalnız başkan verir.
-- Eklenen üyeye bir geçici parola gösterilir. Üye ilk girişte kendi parolasını belirler.
-- `SMTP_URL` ve `MAIL_FROM` tanımlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Tanımlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
+- Hoca giriş sayfasında **Komisyon → İlk kez giriyorum** ile adını ve e-postasını yazar. Başkan Ayarlar → Hesaplar’da isteği onaylar ve yetkiyi seçer. Başkan istek beklemeden de davet edebilir.
+- Onaydan sonra 7 gün geçerli, tek kullanımlık kod hocanın kendi adresine gider. Hoca **Davet kodum var** ile parolasını belirler. Kod başka adresle çalışmaz. E-posta kapalıysa kod başkana gösterilir, başkan elden verir.
+- Üniversite uzantısı tek başına yetki vermez. `@baun.edu.tr` öğrencilere de veriliyor ([kaynak](https://edremitmyo.balikesir.edu.tr/en/student-email-services)). Kararı kişiyi tanıyan başkan verir.
+- **E-posta bağlama:** Ayarlar → E-posta gönderimi. Gmail için 2 Adımlı Doğrulama ve [uygulama şifresi](https://myaccount.google.com/apppasswords) gerekir. Kişisel Gmail’den gerçek öğrencilerin EK-3 tablosu gönderilmemelidir.
+- E-posta bağlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Bağlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
 - **Demo hesabı:** Giriş sayfasındaki demo düğmeleri gerçek sistemde hesap açmaz. Ayrı süreçteki, ayrı veritabanlı demo alanına götürür. Gerçek komisyon hesaplarına yalnız parolayla girilir.
 - Parola en az 10 karakterdir. Değişince diğer oturumlar kapanır.
 
@@ -34,7 +37,7 @@ Sunucuyu durdurun, `npm run backup` ile yedek alın, ardından `node scripts/tas
 
 1. Uygulama yalnız `127.0.0.1` adresini dinler. Önüne HTTPS sağlayan bir ters vekil sunucu koyun ve `X-Forwarded-Proto` ile `X-Forwarded-For` başlıklarını iletin.
 2. `STAJ_KEY` değerini ayarlayın, yedeği ve geri yüklemeyi deneyin.
-3. SMTP’yi açın. Böylece e-posta adresleri doğrulanır.
+3. E-posta gönderimini üniversitenin posta sunucusuyla açın. Böylece e-posta adresleri doğrulanır.
 4. `OPENAI_API_KEY` alanını boş bırakın veya kurumdan onay alın. Açıkken öğrencinin sorusu ve o sohbetin kısa bölümü yurt dışındaki OpenAI’ye gider. Adı, firması, numarası veya e-postası geçen soru gönderilmez, ama süzgeç her kişisel bilgiyi yakalayamaz.
 5. Ayarlar’dan örnek kayıtları silin ve büro adresini girin.
 6. Demo alanını da yayımlayacaksanız ona ayrı bir alan adı verin, `STAJ_DEMO_URL` ve `STAJ_HOME_URL` değerlerini girin. Yayımlamayacaksanız `STAJ_DEMO_SITE=0` yazın.

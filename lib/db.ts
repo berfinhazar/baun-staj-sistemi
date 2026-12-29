@@ -143,6 +143,9 @@ CREATE TABLE IF NOT EXISTS inspections(id INTEGER PRIMARY KEY,app INTEGER,day TE
 CREATE TABLE IF NOT EXISTS terms(year INTEGER PRIMARY KEY,open TEXT,fall TEXT,school0 TEXT,school1 TEXT,feast0 TEXT,feast1 TEXT,book TEXT,exam TEXT);
 CREATE TABLE IF NOT EXISTS reminders(app INTEGER,kind TEXT,at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(app,kind));
 CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,reason TEXT,result TEXT);
+CREATE TABLE IF NOT EXISTS opinions(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,name TEXT,note TEXT);
+CREATE TABLE IF NOT EXISTS mailbox(id INTEGER PRIMARY KEY,host TEXT,port INTEGER,user TEXT,pass TEXT);
+CREATE TABLE IF NOT EXISTS staff(email TEXT PRIMARY KEY,name TEXT,role INTEGER,hash BLOB,until INTEGER,tries INTEGER DEFAULT 0,at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS codes(uid INTEGER,kind TEXT,hash BLOB,until INTEGER,tries INTEGER DEFAULT 0,PRIMARY KEY(uid,kind));
 CREATE TABLE IF NOT EXISTS setup(id INTEGER PRIMARY KEY,code TEXT);
 CREATE TABLE IF NOT EXISTS erasures(owner INTEGER PRIMARY KEY,at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -489,7 +492,7 @@ export async function resetGuest() {
   if (!guest) throw Error();
   atomic(() => {
     for (const t of all(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('settings','vapid') AND name NOT LIKE 'sqlite_%'",
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('settings','vapid','attempts') AND name NOT LIKE 'sqlite_%'",
     ))
       run("DELETE FROM " + t.name);
     run(

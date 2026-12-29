@@ -1,12 +1,56 @@
 import { createTransport } from "nodemailer";
-import { one, all, run } from "./db";
+import { one, all, run, guest } from "./db";
 import { push } from "./push";
 import knowledge from "./knowledge.json" with { type: "json" };
-import { faq } from "./shared";
+import { faq, stages, type Stage } from "./shared";
 import { calendar, windows, work, nextDay } from "./rules";
-export function smtp() {
-  if (!process.env.SMTP_URL || !process.env.MAIL_FROM) throw Error("SMTP");
-  return createTransport(process.env.SMTP_URL);
+export type Box = { host: string; port: number; user: string; pass: string };
+// Ayarlar’dan girilen hesap, sunucu dosyasındakinin yerine geçer.
+export function mailbox() {
+  if (guest) return null;
+  const box = one("SELECT host,port,user,pass FROM mailbox");
+  if (box) return { ...(box as unknown as Box), fixed: false };
+  const from = process.env.MAIL_FROM?.trim();
+  return process.env.SMTP_URL?.trim() && from
+    ? { user: from, host: "", port: 0, pass: "", fixed: true }
+    : null;
+}
+export function smtp(box: Box | null = mailbox()) {
+  if (!box) throw Error("SMTP");
+  const near = /^(127\.0\.0\.1|localhost)$/.test(box.host);
+  const wait = { connectionTimeout: 10000, greetingTimeout: 10000 };
+  const post = box.host
+    ? createTransport({
+        host: box.host,
+        port: box.port,
+        secure: box.port === 465,
+        // Şifre, şifrelenmemiş bağlantıdan gönderilmez.
+        requireTLS: !near,
+        auth: { user: box.user, pass: box.pass },
+        socketTimeout: 20000,
+        ...wait,
+      })
+    : createTransport(process.env.SMTP_URL!);
+  return {
+    async sendMail(mail: {
+      to: string;
+      subject: string;
+      text: string;
+      attachments?: { filename: string; content: Buffer }[];
+    }) {
+      // Örnek kayıtların adreslerine gerçek ileti çıkmaz.
+      if (/\.test$/i.test(mail.to.trim())) throw Error("Örnek adres");
+      return post.sendMail({ from: box.user, ...mail });
+    },
+  };
+}
+export function mailProblem(e: unknown) {
+  const code = (e as { code?: string }).code || "";
+  if (code === "EAUTH")
+    return "Posta sunucusu şifreyi kabul etmedi. Gmail’de normal hesap şifresi değil, 16 haneli uygulama şifresi gerekir.";
+  if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET", "ETLS"].includes(code))
+    return "Posta sunucusuna güvenli bağlantı kurulamadı. Sunucu adını ve internet bağlantısını kontrol edin.";
+  return "Deneme iletisi gönderilemedi. Adresi ve şifreyi kontrol edin.";
 }
 export async function telegram(method: string, payload: object) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -21,9 +65,61 @@ export async function telegram(method: string, payload: object) {
   if (!json.ok) throw Error("Telegram");
   return json.result;
 }
+// Dış kanala yalnız sonuç cümlesi gider. Ad, firma, gerekçe ve soru metni gitmez.
+const outside: Partial<Record<Stage, string>> = {
+  error:
+    "Staj evraklarınızda eksiklikler tespit edilmiştir. Evrakları düzeltip tekrar yükleyiniz.",
+  revise:
+    "Staj evraklarınızda eksiklikler tespit edilmiştir. Evrakları düzeltip tekrar yükleyiniz.",
+  review: "Staj başvurunuz komisyona ulaşmıştır.",
+  appeal: "İtirazınız komisyona ulaşmıştır.",
+  approved: "Staj evraklarınız doğru olarak onaylanmıştır.",
+  sent: "Bilgileriniz sigorta işlemleri için staj bürosuna gönderilmiştir.",
+  active: "Komisyonun imzaladığı staj onay belgeniz hazırdır.",
+  book: "Staj defteriniz komisyona ulaşmıştır.",
+  redo: "Staj defterinizde düzeltme istenmiştir. Defteri yeniden yükleyiniz.",
+  accepted: "Staj defteriniz kabul edilmiştir.",
+  finalized: "Stajınız onaylanmıştır.",
+  rejected: "Staj değerlendirme sonucunuz açıklanmıştır.",
+};
+export function outsideText(message: string) {
+  const end = " Ayrıntılar için panelinize giriş yapın.";
+  const own: [RegExp, string][] = [
+    [/^Komisyon sorunuzu yanıtladı\./, "Sorunuz cevaplanmıştır."],
+    [/^Komisyon verilen yanıtı doğruladı\./, "Size verilen yanıt doğrudur."],
+    [
+      /^Önceki yanıt (?:eksikti|yanlış)/,
+      "Size verilen yanıt komisyonca düzeltilmiştir.",
+    ],
+    [/^Yanıt bekleyen soru · /, "Yanıt bekleyen yeni bir soru var."],
+    [
+      / · Staj süreciniz staj komisyonu tarafından tamamlanmıştır\./,
+      "Staj süreciniz staj komisyonu tarafından tamamlanmıştır. Danışmanınızın not girişi beklenmektedir.",
+    ],
+    [/ · Belge aslı istendi · /, "Komisyon bir belgenizin aslını istemiştir."],
+    [
+      / · Belge aslı komisyona teslim edildi\.$/,
+      "Belgenizin aslı komisyona ulaşmıştır.",
+    ],
+    [
+      / · Mühürlü sicil zarfı teslim alındı\.$/,
+      "Sicil zarfınız komisyona ulaşmıştır.",
+    ],
+  ];
+  const found = own.find(([re]) => re.test(message))?.[1];
+  if (found) return found + end;
+  const stage = (Object.keys(outside) as Stage[]).find((s) =>
+    (message + " · ").includes(" · " + stages[s] + " · "),
+  );
+  return (
+    (stage && outside[stage]
+      ? outside[stage]
+      : "Staj Merkezi’nde yeni bir bildiriminiz var.") + end
+  );
+}
 export async function flush() {
   for (const row of all(
-    "SELECT o.note,o.channel,n.owner,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
+    "SELECT o.note,o.channel,n.owner,n.message,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
   )) {
     if (
       !run(
@@ -32,12 +128,10 @@ export async function flush() {
       ).changes
     )
       continue;
-    const text =
-      "Staj Merkezi’nde yeni bir bildiriminiz var. Ayrıntılar için panelinize giriş yapın.";
+    const text = outsideText(String(row.message));
     try {
       if (row.channel === "EMAIL")
         await smtp().sendMail({
-          from: process.env.MAIL_FROM,
           to: String(row.email),
           subject: "Staj Merkezi",
           text,

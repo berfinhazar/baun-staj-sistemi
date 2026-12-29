@@ -412,6 +412,43 @@ export function Record({
                     </small>
                   </details>
                 )}
+              {!!r.opinions?.length && (
+                <section>
+                  <h4>Öğretim elemanı görüşü</h4>
+                  {r.opinions.map((x) => (
+                    <p key={x.id}>
+                      <b>{x.name}</b> · {date(x.at.slice(0, 10))} · {x.note}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {!["error", "revise", "done"].includes(s) && (
+                <details>
+                  <summary>Öğretim elemanı görüşü ekle</summary>
+                  <form
+                    className="uploadLine"
+                    onSubmit={submit("opinion", r.id)}
+                  >
+                    <label className="short">
+                      Görüş veren
+                      <input name="name" required maxLength={120} />
+                    </label>
+                    <label>
+                      Görüş
+                      <input name="note" required maxLength={600} />
+                    </label>
+                    <label className="tick">
+                      <input name="allowed" type="checkbox" required /> Bölüm
+                      başkanı onayladı
+                    </label>
+                    <button>Görüşü kaydet</button>
+                  </form>
+                  <small>
+                    Öğrenci bu görüşü görmez. Kararı komisyon verir (yönerge md.
+                    7/f).
+                  </small>
+                </details>
+              )}
               {!!r.incidents?.length && (
                 <section>
                   <h4>Usulsüzlük kaydı</h4>

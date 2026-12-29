@@ -24,6 +24,7 @@ export function eraseApp(id: number) {
     "slips",
     "inspections",
     "incidents",
+    "opinions",
     "reminders",
     "outcomes",
     "originals",
@@ -44,54 +45,56 @@ export function eraseApp(id: number) {
   run("DELETE FROM apps WHERE id=?", id);
   return files.length;
 }
-export function eraseUser(id: number, who: number, why: string) {
-  return atomic(() => {
-    const apps = all("SELECT id FROM apps WHERE owner=?", id);
-    const files = apps.reduce((n, a) => n + eraseApp(Number(a.id)), 0);
-    run(
-      "DELETE FROM reviews WHERE question_id IN (SELECT id FROM questions WHERE owner=? AND NOT (verified=1 AND shared=1))",
-      id,
-    );
-    run(
-      "DELETE FROM questions WHERE owner=? AND NOT (verified=1 AND shared=1)",
-      id,
-    );
-    // Herkesle paylaşılan yanıt kalır, soranla bağı kopar.
-    run(
-      "UPDATE questions SET owner=0,thread='archive-import' WHERE owner=?",
-      id,
-    );
-    run(
-      "DELETE FROM outbox WHERE note IN (SELECT id FROM notes WHERE owner=?)",
-      id,
-    );
-    for (const t of [
-      "notes",
-      "preferences",
-      "devices",
-      "chat_budget",
-      "erasures",
-    ])
-      run("DELETE FROM " + t + " WHERE owner=?", id);
-    for (const t of ["sessions", "codes"])
-      run("DELETE FROM " + t + " WHERE uid=?", id);
-    // Komisyonun bildirimlerinde de öğrencinin adı kalmaz.
-    const tail =
-      " · " + String(one("SELECT name FROM users WHERE id=?", id)?.name);
-    const about =
-      " FROM notes WHERE owner IN (SELECT id FROM users WHERE admin>0) AND substr(message,-?)=?";
-    run(
-      "DELETE FROM outbox WHERE note IN (SELECT id" + about + ")",
-      tail.length,
-      tail,
-    );
-    run("DELETE" + about, tail.length, tail);
-    run("DELETE FROM users WHERE id=?", id);
-    log(
-      who,
-      why + " · 1 hesap, " + apps.length + " başvuru, " + files + " belge",
-    );
-  });
+export const eraseUser = (id: number, who: number, why: string) =>
+  atomic(() => forget(id, who, why));
+function forget(id: number, who: number, why: string) {
+  const apps = all("SELECT id FROM apps WHERE owner=?", id);
+  const files = apps.reduce((n, a) => n + eraseApp(Number(a.id)), 0);
+  // Yanıt bekleyen sorunun metni komisyon bildirimlerinden de silinir.
+  const asked =
+    " FROM notes WHERE thread IN (SELECT thread FROM questions WHERE owner=? AND thread NOT IN ('','archive-import'))";
+  run("DELETE FROM outbox WHERE note IN (SELECT id" + asked + ")", id);
+  run("DELETE" + asked, id);
+  run(
+    "DELETE FROM reviews WHERE question_id IN (SELECT id FROM questions WHERE owner=? AND NOT (verified=1 AND shared=1))",
+    id,
+  );
+  run(
+    "DELETE FROM questions WHERE owner=? AND NOT (verified=1 AND shared=1)",
+    id,
+  );
+  // Herkesle paylaşılan yanıt kalır, soranla bağı kopar.
+  run("UPDATE questions SET owner=0,thread='archive-import' WHERE owner=?", id);
+  run(
+    "DELETE FROM outbox WHERE note IN (SELECT id FROM notes WHERE owner=?)",
+    id,
+  );
+  for (const t of [
+    "notes",
+    "preferences",
+    "devices",
+    "chat_budget",
+    "erasures",
+  ])
+    run("DELETE FROM " + t + " WHERE owner=?", id);
+  for (const t of ["sessions", "codes"])
+    run("DELETE FROM " + t + " WHERE uid=?", id);
+  // Komisyonun bildirimlerinde de öğrencinin adı kalmaz.
+  const tail =
+    " · " + String(one("SELECT name FROM users WHERE id=?", id)?.name);
+  const about =
+    " FROM notes WHERE owner IN (SELECT id FROM users WHERE admin>0) AND substr(message,-?)=?";
+  run(
+    "DELETE FROM outbox WHERE note IN (SELECT id" + about + ")",
+    tail.length,
+    tail,
+  );
+  run("DELETE" + about, tail.length, tail);
+  run("DELETE FROM users WHERE id=?", id);
+  log(
+    who,
+    why + " · 1 hesap, " + apps.length + " başvuru, " + files + " belge",
+  );
 }
 // Süre, stajın bittiği yılın sonundan başlar.
 export function expired(today: string) {
@@ -106,11 +109,20 @@ export function destroy(ids: number[], today: string, who: number) {
   return atomic(() => {
     const due = new Set(expired(today).map((r) => Number(r.id)));
     if (!ids.length || !ids.every((i) => due.has(i))) return false;
+    const owners = new Set(
+      ids.map((i) =>
+        Number(one("SELECT owner FROM apps WHERE id=?", i)?.owner),
+      ),
+    );
     const files = ids.reduce((n, i) => n + eraseApp(i), 0);
     log(
       who,
       "Saklama süresi doldu · " + ids.length + " başvuru, " + files + " belge",
     );
+    // Başka kaydı kalmayan öğrencinin adı ve numarası da tutulmaz.
+    for (const owner of owners)
+      if (!one("SELECT id FROM apps WHERE owner=?", owner))
+        forget(owner, who, "Saklama süresi doldu, hesap kapandı");
     return true;
   });
 }
@@ -156,7 +168,7 @@ export function exportUser(id: number) {
           "SELECT message,created FROM notes WHERE owner=? ORDER BY id",
           id,
         ),
-        not: "Gizli nitelikteki staj sicil fişi, denetleme raporu ve usulsüzlük kaydı bu dosyada yer almaz, komisyondan istenebilir.",
+        not: "Gizli nitelikteki staj sicil fişi, denetleme raporu, öğretim elemanı görüşü ve usulsüzlük kaydı bu dosyada yer almaz, komisyondan istenebilir.",
       },
       null,
       2,

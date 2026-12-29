@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
+import { readdirSync, readFileSync } from "node:fs";
+import { harmless } from "../lib/guard";
+import { outsideText } from "../lib/services";
+import { stages } from "../lib/shared";
+const wrap = (dict: string, body: Buffer) =>
+  Buffer.concat([
+    Buffer.from("%PDF-1.5\n1 0 obj\n<<" + dict + ">>\nstream\n"),
+    body,
+    Buffer.from("\nendstream\nendobj\n"),
+  ]);
+test("açılınca büyüyen dosyalar işlenmez, normal belgeler geçer", async () => {
+  const big = deflateSync(Buffer.alloc(200 * 1024 * 1024));
+  assert.ok(big.length < 250_000);
+  for (const dict of [
+    "/Type/ObjStm/Filter/FlateDecode",
+    "/Filter/Fl#61teDecode",
+    "/Filter 5 0 R",
+    "/Subtype/Image/Filter/FlateDecode",
+    "/Filter[/FlateDecode/FlateDecode]",
+  ])
+    assert.equal(await harmless(wrap(dict, big), "pdf"), false, dict);
+  const jpg = (w: number, h: number) => {
+    const b = Buffer.from("ffd8ffc0001108000000000301", "hex");
+    b.writeUInt16BE(h, 7);
+    b.writeUInt16BE(w, 9);
+    return b;
+  };
+  assert.equal(await harmless(jpg(65000, 65000), "jpg"), false);
+  assert.equal(await harmless(jpg(4000, 3000), "jpg"), true);
+  for (const f of readdirSync("belgeler/ornek").filter((f) =>
+    f.endsWith(".pdf"),
+  ))
+    assert.ok(await harmless(readFileSync("belgeler/ornek/" + f), "pdf"), f);
+});
+test("dış kanala sonuç gider, kişisel ayrıntı gitmez", () => {
+  const say = (s: string) => outsideText("Gizli Firma · " + s);
+  assert.match(
+    say(stages.approved),
+    /^Staj evraklarınız doğru olarak onaylanmıştır\./,
+  );
+  assert.match(say(stages.revise + " · TC hatalı"), /eksiklikler/);
+  assert.match(say(stages.active + " · Belge aslı istendi · EK-1"), /aslını/);
+  assert.match(
+    outsideText("Komisyon sorunuzu yanıtladı. “Annem hasta”"),
+    /^Sorunuz cevaplanmıştır\./,
+  );
+  for (const s of Object.values(stages))
+    assert.doesNotMatch(say(s + " · TC hatalı"), /Gizli|TC/);
+});

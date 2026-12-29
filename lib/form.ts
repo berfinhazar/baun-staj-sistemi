@@ -225,6 +225,8 @@ export function readForm(runs: Run[], trustBlanks: boolean) {
   if (raw.paid) raw.paid = raw.paid.replace(/(\S)\s*-?\s*(\(\*\*\))?$/, "$1");
   const put = (key: string, value: string | undefined) => {
     if (value === undefined || (!value && !trustBlanks)) return;
+    // Taramada kaybolan noktalar öğrencinin hatası sayılmaz.
+    if (!trustBlanks && /^\d{1,2} \d{1,2} \d{4}$/.test(value)) return;
     f[key] = value;
   };
   for (const k of [

@@ -49,6 +49,7 @@ export type RecordRow = {
   paid: number;
   abroad: number;
   insured?: number;
+  opinions?: { id: number; at: string; name: string; note: string }[];
   incidents?: {
     id: number;
     at: string;
@@ -122,6 +123,15 @@ export type View = {
   lead?: boolean;
   official?: boolean;
   erasure?: string;
+  mailbox?: { user: string; fixed: boolean };
+  staff?: {
+    email: string;
+    name: string;
+    role: number;
+    at: string;
+    invited: number;
+    late: number;
+  }[];
   accounts?: {
     id: number;
     name: string;

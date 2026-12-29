@@ -64,7 +64,7 @@ OLLAMA_MODEL=
 PUSH_CONTACT=
 ```
 
-SMTP açılırsa başkanın Ayarlar sayfasında büro adresini de değiştirmesi gerekir. Telegram için kullanıcı Ayarlar'da kanal seçer, üretilen /start mesajını özel bot sohbetine gönderir ve eşleştirir. Bot güncelleme yönteminin getUpdates ile uyumlu olması gerekir. Bildirimler dışarıya yalnız genel uyarı yollar. Büro eki açık gönderim eylemiyle iletilir.
+E-posta hesabı en kolay Ayarlar → E-posta gönderimi bölümünden bağlanır ve `SMTP_URL` değerinin yerine geçer. Açılırsa başkanın Ayarlar sayfasında büro adresini de değiştirmesi gerekir. Telegram için kullanıcı Ayarlar'da kanal seçer, üretilen /start mesajını özel bot sohbetine gönderir ve eşleştirir. Bot güncelleme yönteminin getUpdates ile uyumlu olması gerekir. Bildirimler dışarıya yalnız sonuç cümlesini yollar, kişisel ayrıntı içermez. Büro eki açık gönderim eylemiyle iletilir.
 
 ## Doğrulama
 

@@ -55,7 +55,15 @@ import {
 import { pushKey, trustedEndpoint } from "../../lib/push";
 import { checkEk3, officeSheet, readEk3, readSheet } from "../../lib/ek3";
 import { plain } from "../../lib/form";
-import { flush, smtp, telegram } from "../../lib/services";
+import { harmless } from "../../lib/guard";
+import {
+  flush,
+  mailbox,
+  mailProblem,
+  smtp,
+  telegram,
+  type Box,
+} from "../../lib/services";
 import { PDFDocument } from "pdf-lib";
 import { after } from "next/server";
 export const runtime = "nodejs";
@@ -424,6 +432,12 @@ export async function GET(req: NextRequest) {
             r.id,
           )
         : undefined,
+      opinions: lead
+        ? all(
+            "SELECT id,at,name,note FROM opinions WHERE app=? ORDER BY id DESC",
+            r.id,
+          )
+        : undefined,
       inspections: lead
         ? all(
             "SELECT id,day,inspector,positive,note FROM inspections WHERE app=? ORDER BY id DESC",
@@ -513,6 +527,11 @@ function officeView(me: number) {
       "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
       me,
     ),
+    staff: all(
+      "SELECT email,name,role,at,hash IS NOT NULL AS invited,until<? AS late FROM staff ORDER BY at DESC",
+      Date.now(),
+    ),
+    mailbox: shownBox(),
     samples: demo
       ? 0
       : one("SELECT count(*) n FROM users WHERE email LIKE '%@example.test'")
@@ -526,6 +545,11 @@ function officeView(me: number) {
       "SELECT at,what FROM destructions ORDER BY id DESC LIMIT 50",
     ),
   };
+}
+// Şifre hiçbir yanıtta yer almaz.
+function shownBox() {
+  const box = mailbox();
+  return box ? { user: box.user, fixed: box.fixed } : undefined;
 }
 function officeFile(rows: RecordRow[]) {
   return officeSheet(
@@ -569,6 +593,7 @@ async function readFile(form: FormData, kind: string) {
         )
   )
     throw Error();
+  if (!(await harmless(data, ext))) throw Error();
   return { kind, ext, data };
 }
 function save(id: number, f: Awaited<ReturnType<typeof readFile>>) {
@@ -634,6 +659,11 @@ async function archiveRows(file: File): Promise<[string, string][]> {
 export async function POST(req: NextRequest) {
   if (req.headers.get("x-staj") !== "1") return fail();
   await ready;
+  // Gövde belleğe alınmadan önce boyutuna bakılır. Oturumsuz istek dosya taşımaz.
+  const length = Number(req.headers.get("content-length"));
+  if (!length) return fail("İstek boyutu bilinmiyor.", 411);
+  if (length > (user(req) ? 32 * 1024 * 1024 : 64 * 1024))
+    return fail("Gönderilen veri çok büyük.", 413);
   try {
     after(async () => {
       await flush();
@@ -655,13 +685,19 @@ export async function POST(req: NextRequest) {
     const late = "Çok fazla deneme yapıldı. 15 dakika sonra deneyin.";
     if (action === "login") {
       run("DELETE FROM sessions WHERE expires<?", Date.now());
-      if (accounts.limited(email, 8, false)) return fail(late, 429);
+      // Adres başına sınır, çok hesapta aynı parolayı denemeyi de durdurur.
+      if (
+        accounts.limited(email, 8, false) ||
+        accounts.limited("giris:" + from, 60, false)
+      )
+        return fail(late, 429);
       const found = one("SELECT * FROM users WHERE lower(email)=?", email);
       if (
         !accounts.matches(found, get("password")) ||
         (!demo && accounts.example(email))
       ) {
         accounts.limited(email, 8);
+        accounts.limited("giris:" + from, 60);
         return fail("E-posta veya parola hatalı.");
       }
       run("DELETE FROM attempts WHERE email=?", email);
@@ -674,14 +710,55 @@ export async function POST(req: NextRequest) {
     }
     if (action === "visit" || action === "demoReset") {
       if (!guest) return fail("Demo hesabı yalnız demo alanında açılır.", 403);
+      if (accounts.limited(action + ":" + from, action === "visit" ? 60 : 6))
+        return fail(late, 429);
       if (action === "demoReset") {
         if (!user(req)) return fail("Tekrar giriş yapın.", 401);
         await resetGuest();
       } else await freshGuest();
       return signIn(req, get("role") === "student" ? 2 : 1);
     }
-    if (guest && ["register", "setup", "forgot", "password"].includes(action))
-      return fail("Demo alanında hesap açılmaz ve parola değişmez.", 403);
+    if (
+      guest &&
+      [
+        "register",
+        "setup",
+        "forgot",
+        "password",
+        "staffRequest",
+        "staffJoin",
+        "staffInvite",
+        "mailbox",
+        "mailTest",
+      ].includes(action)
+    )
+      return fail("Bu işlem demo alanında kapalı.", 403);
+    if (action === "staffRequest") {
+      if (accounts.limited("yetki:" + from, 5)) return fail(late, 429);
+      const problem = accounts.requestStaff(get("name"), email);
+      if (problem) return fail(problem);
+      return NextResponse.json({
+        ok: true,
+        message:
+          "İsteğiniz komisyon başkanına iletildi. Onaylanınca bu adrese davet kodu gönderilir.",
+      });
+    }
+    if (action === "staffJoin") {
+      if (accounts.limited(from, 30)) return fail(late, 429);
+      if (!get("informed"))
+        return fail("Aydınlatma metnini okuyup işaretleyin.");
+      const made: { error?: string; id?: number } = accounts.joinStaff(
+        get("code").replace(/\s/g, ""),
+        {
+          name: get("name"),
+          no: "",
+          email,
+          password: get("password"),
+          admin: 2,
+        },
+      );
+      return made.error ? fail(made.error) : signIn(req, made.id!);
+    }
     if (action === "register" || action === "setup") {
       if (accounts.limited(from, 30)) return fail(late, 429);
       if (!get("informed"))
@@ -749,6 +826,8 @@ export async function POST(req: NextRequest) {
     const u = user(req);
     if (action === "ask") {
       if (!note) return fail("Bir soru yazın.");
+      if ((!u || guest) && accounts.limited("soru:" + from, 120))
+        return fail(late, 429);
       if (
         u &&
         Number(
@@ -823,6 +902,27 @@ export async function POST(req: NextRequest) {
       });
     }
     if (u.must) return fail("Önce parolanızı değiştirin.", 403);
+    // Belge okuma işlemciyi yorar. Demo ziyaretçisi ve öğrenci sınırlıdır.
+    if (
+      (guest || !u.admin) &&
+      (["summarize", "diary"].includes(action) ||
+        [...form.values()].some((v) => v instanceof File && v.size)) &&
+      accounts.limited("yukle:" + (guest ? from : u.id), guest ? 80 : 30)
+    )
+      return fail(late, 429);
+    if (
+      (guest || !u.admin) &&
+      ["apply", "Defter"].includes(action) &&
+      Number(
+        one(
+          "SELECT sum(length(data)) n FROM files WHERE ? OR app IN (SELECT id FROM apps WHERE owner=?)",
+          Number(guest),
+          u.id,
+        )?.n,
+      ) >
+        300 * 1024 * 1024
+    )
+      return fail("Belge alanı doldu. Staj komisyonuna bildirin.");
     if (action === "vote" && u.admin && !research())
       return fail("Bağımsız değerlendirme için araştırma modunu açın.");
     if (action === "vote" && u.admin) {
@@ -866,7 +966,7 @@ export async function POST(req: NextRequest) {
         .parse(get("channel"));
       const email = channel === "EMAIL" ? z.email().parse(get("email")) : "";
       if (
-        (channel === "EMAIL" && !process.env.SMTP_URL) ||
+        (channel === "EMAIL" && !accounts.canMail()) ||
         (channel === "TELEGRAM" && !process.env.TELEGRAM_BOT_TOKEN) ||
         (channel === "PUSH" && guest)
       )
@@ -950,19 +1050,77 @@ export async function POST(req: NextRequest) {
         message: "Silme talebiniz komisyona iletildi.",
       });
     }
-    if (u.admin === 1 && action === "staffAdd") {
-      const password = accounts.temporary();
-      const account = {
-        name: get("name"),
-        no: "",
+    if (u.admin === 1 && action === "staffInvite") {
+      const made: { error?: string; code?: string } =
+        await accounts.inviteStaff(
+          email,
+          get("name"),
+          get("role") === "chair" ? 1 : 2,
+        );
+      if (made.error) return fail(made.error);
+      return NextResponse.json({
+        ok: true,
         email,
-        password,
-        admin: get("role") === "chair" ? 1 : 2,
-      };
-      const problem = accounts.invalid(account);
-      if (problem) return fail(problem);
-      if (!accounts.create(account, 1, 1)) return fail(accounts.taken);
-      return NextResponse.json({ ok: true, password, email });
+        code: made.code,
+        message: "Davet kodu " + email + " adresine gönderildi.",
+      });
+    }
+    if (u.admin === 1 && action === "staffDecline") {
+      return run("DELETE FROM staff WHERE email=?", email).changes
+        ? success
+        : fail();
+    }
+    if (u.admin === 1 && ["mailbox", "mailTest", "mailOff"].includes(action)) {
+      if (accounts.limited("posta:" + u.id, 15)) return fail(late, 429);
+      if (action === "mailOff") {
+        run("DELETE FROM mailbox");
+        return success;
+      }
+      let box: Box | null = mailbox();
+      if (action === "mailbox") {
+        const user = z.email().parse(get("user"));
+        const gmail = /@(gmail|googlemail)\.com$/i.test(user);
+        box = {
+          user,
+          host: gmail ? "smtp.gmail.com" : get("host").toLowerCase(),
+          port: gmail ? 465 : Number(get("port") || 587),
+          pass: gmail ? get("pass").replace(/\s/g, "") : get("pass"),
+        };
+        const near = box.host === "127.0.0.1";
+        if (
+          !box.pass ||
+          !/^[a-z0-9][a-z0-9.-]{2,200}$/.test(box.host) ||
+          (!near && ![465, 587].includes(box.port))
+        )
+          return fail("Adresi, şifreyi ve posta sunucusunu kontrol edin.");
+      }
+      if (!box) return fail("Önce bir e-posta hesabı bağlayın.");
+      try {
+        await smtp(box).sendMail({
+          to: String(u.email),
+          subject: "Staj Merkezi deneme iletisi",
+          text: "E-posta gönderimi çalışıyor. Bu ileti Ayarlar sayfasından gönderildi.",
+        });
+      } catch (e) {
+        return fail(mailProblem(e));
+      }
+      if (action === "mailbox") {
+        run(
+          "INSERT OR REPLACE INTO mailbox VALUES(1,?,?,?,?)",
+          box.host,
+          box.port,
+          box.user,
+          box.pass,
+        );
+        tellOffice("E-posta gönderimi bağlandı · " + box.user);
+      }
+      return NextResponse.json({
+        ok: true,
+        message:
+          "Deneme iletisi " +
+          u.email +
+          " adresine gönderildi. Gelen kutusunu ve istenmeyenleri kontrol edin.",
+      });
     }
     if (
       u.admin === 1 &&
@@ -1209,7 +1367,6 @@ export async function POST(req: NextRequest) {
       if (!locked) return fail("Gönderim zaten işleniyor.");
       try {
         const receipt = await smtp().sendMail({
-          from: process.env.MAIL_FROM,
           to: address,
           subject: "Yaz stajı sigorta girişleri · " + rows.length + " öğrenci",
           text:
@@ -1524,6 +1681,24 @@ export async function POST(req: NextRequest) {
           return fail("Dönem içi belge yaz stajına alınamaz.");
         if (action === "approve") return move("approved");
         if (action === "reject" && note) return move("revise", note);
+      }
+      // Yönerge md. 7/f: bölüm başkanı onayıyla başka öğretim elemanının görüşü.
+      if (
+        action === "opinion" &&
+        !is("error", "revise") &&
+        note &&
+        get("allowed") === "on"
+      ) {
+        const name = get("name").slice(0, 120);
+        if (!name) return fail("Görüş veren öğretim elemanını yazın.");
+        run(
+          "INSERT INTO opinions(app,who,name,note) VALUES(?,?,?,?)",
+          id,
+          u.id,
+          name,
+          note,
+        );
+        return success;
       }
       // Yönerge md. 7/h: tahrifat ve usulsüzlük. Öğrenci bu kaydı görmez.
       if (action === "incident" && note && !is("error", "revise")) {

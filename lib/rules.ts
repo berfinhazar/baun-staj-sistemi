@@ -76,7 +76,8 @@ const months =
   );
 export function parseDate(s: string) {
   const m = lower(s).match(/^(\d{1,2})([./-]|\s+)(\d{1,2}|\p{L}+)\2(\d{4})$/u);
-  if (!m) return "";
+  // Ayraç nokta, eğik çizgi veya tiredir. Boşluk yalnız yazıyla ayda geçerlidir.
+  if (!m || (!m[2].trim() && /^\d/.test(m[3]))) return "";
   const month = Number(m[3]) || months.indexOf(m[3]) + 1;
   const d = new Date(Date.UTC(+m[4], month - 1, +m[1]));
   return d.getUTCMonth() + 1 === month &&

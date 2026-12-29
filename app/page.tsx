@@ -12,6 +12,7 @@ import { advice, bookNote, calendar, windowCheck } from "../lib/rules";
 import { catalog, documentURL } from "../lib/catalog";
 import { applyTerms, windows } from "../lib/rules";
 import { Slips } from "./Slips";
+import { Mailbox } from "./Mailbox";
 import { Terms } from "./Terms";
 import { Conversation, Documents } from "./Conversation";
 import { Statistics, Inbox, Journey, Dates } from "./Workspace";
@@ -219,6 +220,7 @@ export default function Page() {
           "demoReset",
           "register",
           "setup",
+          "staffJoin",
           "verify",
           "reset",
           "apply",
@@ -242,7 +244,11 @@ export default function Page() {
         flash("Hesabınız ve verileriniz silindi.");
       } else if (out.verify || action === "forgot")
         flash("Kayıtlı adrese doğrulama kodu gönderildi.");
-      else if (!out.password && !["seen", "seenAll"].includes(action))
+      else if (
+        !out.password &&
+        !out.code &&
+        !["seen", "seenAll"].includes(action)
+      )
         flash(out.message || "İşlem kaydedildi.");
       await refresh();
       return out;
@@ -1294,6 +1300,7 @@ export default function Page() {
               <>
                 <Terms submit={submit} />
                 <Accounts v={v} send={send} />
+                {!v.guest && <Mailbox v={v} send={send} />}
                 <Retention v={v} send={send} submit={submit} />
                 <article>
                   <h3>Staj bürosu</h3>

@@ -80,7 +80,7 @@ export function Devices({
               {able ? "" : " · Bu tarayıcı desteklemiyor"}
             </option>
             <option value="EMAIL" disabled={!v.mail}>
-              E-posta{v.mail ? "" : " · Sunucuda SMTP ayarlanmamış"}
+              E-posta{v.mail ? "" : " · Bu sunucuda kapalı"}
             </option>
             <option value="TELEGRAM" disabled={!v.bot}>
               Telegram{v.bot ? "" : " · Sunucuda bot ayarlanmamış"}

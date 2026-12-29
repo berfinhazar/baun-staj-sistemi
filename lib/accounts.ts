@@ -4,14 +4,13 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { all, atomic, demo, one, run, setupCode } from "./db";
-import { smtp } from "./services";
+import { all, atomic, demo, one, run, setupCode, tellOffice } from "./db";
+import { mailbox, smtp } from "./services";
 import { plain } from "./form";
 // Hesap açma, e-posta kodu ve parola işlemleri.
 export const example = (email: unknown) =>
   /@example\.test$/i.test(String(email));
-export const canMail = () =>
-  !!(process.env.SMTP_URL?.trim() && process.env.MAIL_FROM?.trim());
+export const canMail = () => !!mailbox();
 export const address = (s: string) => s.trim().toLowerCase().slice(0, 200);
 const valid = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const salted = (password: string, salt: string) =>
@@ -79,7 +78,6 @@ async function sendCode(uid: number, kind: "verify" | "reset", to: string) {
     Date.now() + 1800000,
   );
   await smtp().sendMail({
-    from: process.env.MAIL_FROM,
     to,
     subject: "Staj Merkezi doğrulama kodu",
     text:
@@ -172,6 +170,84 @@ export async function forgot(email: string) {
   const u = one("SELECT id,email FROM users WHERE lower(email)=?", email);
   if (u && !example(u.email))
     await sendCode(Number(u.id), "reset", String(u.email)).catch(() => {});
+}
+// Komisyon yetkisini yalnız başkan verir. Kod kişinin kendi adresine gider,
+// böylece hem yetkisi hem adresin sahibi olduğu doğrulanır.
+export function requestStaff(name: string, email: string) {
+  const problem = invalid({
+    name,
+    email,
+    no: "",
+    admin: 2,
+    password: "Kontrol-icin-uzun-7",
+  });
+  if (problem) return problem;
+  run("DELETE FROM staff WHERE hash IS NULL AND at<datetime('now','-30 days')");
+  if (
+    one("SELECT id FROM users WHERE lower(email)=?", email) ||
+    Number(one("SELECT count(*) n FROM staff WHERE hash IS NULL")?.n) >= 30
+  )
+    return "";
+  if (
+    run(
+      "INSERT OR IGNORE INTO staff(email,name,role) VALUES(?,?,2)",
+      email,
+      name,
+    ).changes
+  )
+    tellOffice("Komisyon yetkisi isteği · " + name);
+  return "";
+}
+export async function inviteStaff(email: string, name: string, role: number) {
+  if (!valid(email) || (!demo && example(email)))
+    return { error: "Geçerli bir e-posta adresi yazın." };
+  if (one("SELECT id FROM users WHERE lower(email)=?", email))
+    return { error: "Bu e-postayla zaten bir hesap var." };
+  const code = temporary();
+  if (canMail())
+    try {
+      const home = process.env.STAJ_HOME_URL?.trim();
+      await smtp().sendMail({
+        to: email,
+        subject: "Staj Merkezi komisyon daveti",
+        text:
+          "Staj Merkezi’nde komisyon hesabı açmanız için davet edildiniz.\n\nDavet kodunuz " +
+          code +
+          "\n\n" +
+          (home ? home + "\n" : "") +
+          "Giriş sayfasında Komisyon, ardından “Davet kodum var” seçeneğini açın. Kod 7 gün geçerlidir. Bu daveti beklemiyorsanız iletiyi dikkate almayın.",
+      });
+    } catch {
+      return { error: "Davet e-postası gönderilemedi. Adresi kontrol edin." };
+    }
+  run(
+    "INSERT OR REPLACE INTO staff(email,name,role,hash,until) VALUES(?,?,?,?,?)",
+    email,
+    name.slice(0, 80),
+    role,
+    salted(code, "davet" + email),
+    Date.now() + 7 * 86400000,
+  );
+  return canMail() ? { sent: true } : { code };
+}
+export function joinStaff(code: string, a: Account) {
+  const wrong = { error: "Davet kodu yanlış veya süresi dolmuş." };
+  const s = one("SELECT * FROM staff WHERE email=?", a.email);
+  const hash = salted(code, "davet" + a.email);
+  if (!s?.hash || Number(s.until) < Date.now() || Number(s.tries) >= 8)
+    return wrong;
+  if (!timingSafeEqual(hash, s.hash as Uint8Array)) {
+    run("UPDATE staff SET tries=tries+1 WHERE email=?", a.email);
+    return wrong;
+  }
+  const account = { ...a, no: "", admin: Number(s.role) === 1 ? 1 : 2 };
+  const problem = invalid(account);
+  if (problem) return { error: problem };
+  const id = create(account, 0, 1);
+  if (!id) return { error: taken };
+  run("DELETE FROM staff WHERE email=?", a.email);
+  tellOffice("Komisyon hesabı açıldı · " + a.name);
+  return { id };
 }
 export function firstChair(code: string, a: Account) {
   const real = setupCode();

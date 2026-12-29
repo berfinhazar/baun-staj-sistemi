@@ -37,6 +37,22 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Hatırlatma yoktu | Sigorta kontrolü, defter yükleme ve defterin son günü için birer bildirim |
 | Parolasız hoca girişi gerçek kayıtlara ulaşıyordu | Kaldırıldı, yerine ayrı demo alanı |
 
+Üçüncü inceleme, aynı gün:
+
+| Bulgu | Düzeltme |
+|---|---|
+| Çok hesapta aynı parola denenebiliyor, oturumsuz soru sınırsız gönderilebiliyordu | Adres başına sınır |
+| Oturumsuz kişi büyük dosya göndererek sunucuyu yorabiliyordu | Gövde okunmadan boyuta bakılır. Oturumsuz istek en çok 64 KB |
+| Küçük görünüp açılınca belleği dolduran PDF ve JPG işleniyordu | Dosya önce ölçülür, büyüyorsa reddedilir (`lib/guard.ts`) |
+| Demo ziyaretçisi ve öğrenci sınırsız dosya yükleyebiliyordu | 15 dakikalık sınır ve toplam alan sınırı |
+| Silinen öğrencinin yanıtsız sorusu komisyon bildiriminde kalıyordu | Bildirim de silinir |
+| Saklama süresi dolunca başvuru siliniyor, ad ve numara kalıyordu | Başka kaydı yoksa hesap da silinir |
+| Telegram ve e-posta yalnız “yeni bildiriminiz var” diyordu | Sonuç cümlesi gider. Ad, firma, gerekçe ve soru metni gitmez |
+| Öğretim elemanı görüşü kaydedilemiyordu (md. 7/f) | Komisyon, bölüm başkanı onayıyla görüş ekler |
+| `03 08 2026` tarihi kabul ediliyordu (Tarih biçimi kuralı) | Nokta, eğik çizgi veya tire gerekir. Taramada kaybolan nokta komisyona kalır |
+| Komisyon üyesinin kimliği doğrulanmıyordu | Başkan davet eder. Tek kullanımlık kod kişinin kendi adresine gider |
+| E-posta yalnız sunucu dosyasından ayarlanıyordu | Ayarlar → E-posta gönderimi. Deneme iletisi gitmeden kaydedilmez |
+
 ## Kalanlar
 
 | Eksik | Kaynak |
