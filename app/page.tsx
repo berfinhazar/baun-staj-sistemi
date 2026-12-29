@@ -243,8 +243,10 @@ export default function Page() {
       } else if (action === "deleteRequest" && !out.message) {
         nav("Bilgi merkezi");
         flash("Hesabınız ve verileriniz silindi.");
-      } else if (out.verify || action === "forgot")
-        flash("Kayıtlı adrese doğrulama kodu gönderildi.");
+      } else if (out.verify || ["forgot", "resend"].includes(action))
+        flash(
+          "Kayıtlı adrese kod gönderildi. Gelmezse Spam klasörüne de bakın.",
+        );
       else if (!out.password && !["seen", "seenAll"].includes(action))
         flash(out.message || "İşlem kaydedildi.");
       await refresh();

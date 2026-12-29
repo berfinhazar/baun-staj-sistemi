@@ -63,14 +63,23 @@ test("e-postaya yanıt girer, soru ve kişisel bilgi girmez", () => {
 test("Brevo yalnız HTTPS ile çağrılır, örnek adrese ileti çıkmaz", async () => {
   process.env.BREVO_API_KEY = "deneme";
   const real = globalThis.fetch;
+  let active = false;
   let sent: { url: string; body: string }[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit) => {
+    if (String(url).endsWith("/senders"))
+      return Response.json({ senders: [{ email: "a@okul.example", active }] });
     sent.push({ url: String(url), body: String(init.body) });
     return new Response("{}", { status: 201 });
   }) as typeof fetch;
   try {
     const post = smtp({ user: "a@okul.example", host: "", port: 0, pass: "" });
     const mail = { subject: "Konu", text: "Metin" };
+    // Doğrulanmamış gönderen sessizce geçmez, doğrulanınca hemen çalışır.
+    await assert.rejects(post.sendMail({ to: "b@okul.example", ...mail }), {
+      code: "BREVO_SENDER",
+    });
+    assert.equal(sent.length, 0);
+    active = true;
     await post.sendMail({ to: "b@okul.example", ...mail });
     await assert.rejects(post.sendMail({ to: "b@example.test", ...mail }));
   } finally {

@@ -5,7 +5,14 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { all, atomic, demo, one, run, setupCode } from "./db";
-import { mailbox, smtp } from "./services";
+import {
+  fateText,
+  mailbox,
+  mailFate,
+  mailProblem,
+  senderReady,
+  smtp,
+} from "./services";
 import { plain } from "./form";
 // Hesap açma, e-posta kodu ve parola işlemleri.
 export const example = (email: unknown) =>
@@ -77,14 +84,24 @@ async function sendCode(uid: number, kind: "verify" | "reset", to: string) {
     salted(code, "kod" + uid),
     Date.now() + 1800000,
   );
-  await smtp().sendMail({
-    to,
-    subject: "Staj Merkezi doğrulama kodu",
-    text:
-      "Doğrulama kodunuz " +
-      code +
-      "\n\nKod 30 dakika geçerlidir. Bu isteği siz yapmadıysanız iletiyi dikkate almayın.",
-  });
+  const post = smtp();
+  try {
+    await post.sendMail({
+      to,
+      subject: "Staj Merkezi doğrulama kodu",
+      text:
+        "Doğrulama kodunuz " +
+        code +
+        "\n\nKod 30 dakika geçerlidir. Bu isteği siz yapmadıysanız iletiyi dikkate almayın.",
+    });
+  } catch (e) {
+    // Neden günlüğe yazılır, adres ve kod yazılmaz.
+    console.error(
+      "Kod gönderilemedi:",
+      (e as { code?: string }).code || "Hata",
+    );
+    throw e;
+  }
 }
 export function useCode(uid: number, kind: string, code: string) {
   const c = one("SELECT * FROM codes WHERE uid=? AND kind=?", uid, kind);
@@ -156,20 +173,38 @@ export async function register(a: Account) {
   if (!canMail()) return { id };
   try {
     await sendCode(id, "verify", a.email);
-  } catch {
+  } catch (e) {
     run("DELETE FROM users WHERE id=?", id);
     run("DELETE FROM codes WHERE uid=?", id);
-    return { error: "Doğrulama e-postası gönderilemedi. Adresi kontrol edin." };
+    return {
+      error: "Hesap açılmadı, doğrulama kodu gönderilemedi. " + mailProblem(e),
+    };
   }
   return { id, verify: true };
 }
+// Sorun varsa nedenini döndürür. Önceki ileti düştüyse o da söylenir.
 export async function resend(uid: number, email: string) {
-  await sendCode(uid, "verify", email);
+  const fate = await mailFate(email);
+  try {
+    await sendCode(uid, "verify", email);
+  } catch (e) {
+    return "Kod gönderilemedi. " + mailProblem(e);
+  }
+  return fate && fate !== "delivered"
+    ? "Kod yeniden gönderildi, ama önceki ileti ulaşmamıştı. " + fateText(fate)
+    : "";
 }
 export async function forgot(email: string) {
+  // Hesaptan bağımsız kontrol, adresin kayıtlı olup olmadığını belli etmez.
+  try {
+    await senderReady();
+  } catch (e) {
+    return "Kod gönderilemedi. " + mailProblem(e);
+  }
   const u = one("SELECT id,email FROM users WHERE lower(email)=?", email);
   if (u && !example(u.email))
     await sendCode(Number(u.id), "reset", String(u.email)).catch(() => {});
+  return "";
 }
 export function firstChair(code: string, a: Account) {
   const real = setupCode();

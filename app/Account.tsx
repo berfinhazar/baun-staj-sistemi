@@ -139,7 +139,10 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
           </p>
         )}
         {["verify", "reset"].includes(mode) && (
-          <p>E-postana gelen 6 haneli kodu yaz. Kod 30 dakika geçerlidir.</p>
+          <p>
+            E-postana gelen 6 haneli kodu yaz. Kod 30 dakika geçerlidir. Birkaç
+            dakikada gelmezse Spam klasörüne bak.
+          </p>
         )}
         {mode === "forgot" && !v.mail ? (
           <p>
@@ -263,7 +266,22 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
               {link("forgot", "Parolamı unuttum")}
             </>
           ) : (
-            link("login", "Girişe dön")
+            <>
+              {["verify", "reset"].includes(mode) && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    const f = new FormData();
+                    f.set("email", email);
+                    void send(mode === "verify" ? "resend" : "forgot", 0, f);
+                  }}
+                >
+                  Kodu yeniden gönder
+                </button>
+              )}
+              {link("login", "Girişe dön")}
+            </>
           )}
           {v.setup && mode === "login" && link("setup", "İlk kurulum")}
         </p>

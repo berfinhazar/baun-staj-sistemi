@@ -62,6 +62,8 @@ import {
   flush,
   mailbox,
   mailProblem,
+  mailFate,
+  fateText,
   smtp,
   telegram,
   type Box,
@@ -745,8 +747,10 @@ export async function POST(req: NextRequest) {
       }
       run("DELETE FROM attempts WHERE email=?", email);
       if (accounts.awaiting(found!.id)) {
-        if (!accounts.limited("kod:" + email, 5))
-          await accounts.resend(Number(found!.id), email);
+        if (!accounts.limited("kod:" + email, 5)) {
+          const problem = await accounts.resend(Number(found!.id), email);
+          if (problem.startsWith("Kod gönderilemedi")) return fail(problem);
+        }
         return NextResponse.json({ ok: true, verify: true });
       }
       return signIn(req, Number(found!.id));
@@ -801,8 +805,17 @@ export async function POST(req: NextRequest) {
         );
       if (accounts.limited(from, 30) || accounts.limited("kod:" + email, 5))
         return fail(late, 429);
-      await accounts.forgot(email);
-      return success;
+      const problem = await accounts.forgot(email);
+      return problem ? fail(problem) : success;
+    }
+    if (action === "resend") {
+      if (accounts.limited(from, 30) || accounts.limited("kod:" + email, 5))
+        return fail(late, 429);
+      const found = one("SELECT id FROM users WHERE lower(email)=?", email);
+      // Kayıtsız ya da doğrulanmış adreste de aynı yanıt döner.
+      if (!found || !accounts.awaiting(found.id)) return success;
+      const problem = await accounts.resend(Number(found.id), email);
+      return problem ? fail(problem) : success;
     }
     if (action === "verify" || action === "reset") {
       if (accounts.limited(from, 30)) return fail(late, 429);
@@ -1135,6 +1148,22 @@ export async function POST(req: NextRequest) {
           subject: "Staj Merkezi deneme iletisi",
           text: "E-posta gönderimi çalışıyor. Bu ileti Ayarlar sayfasından gönderildi.",
         });
+        // Brevo sonucu birkaç saniye sonra bildirir.
+        if (!box.host && process.env.BREVO_API_KEY) {
+          let fate = "";
+          for (let i = 0; i < 4 && !fate; i++) {
+            await new Promise((ok) => setTimeout(ok, 2000));
+            fate = await mailFate(to);
+          }
+          if (fate && fate !== "delivered") return fail(fateText(fate));
+          return NextResponse.json({
+            ok: true,
+            message: fate
+              ? to +
+                " adresine teslim edildi. Gelen kutusunda yoksa Spam klasörüne bakın."
+              : "Brevo iletiyi aldı, teslim bilgisi henüz gelmedi. Bir dakika sonra gelen kutusuna ve Spam klasörüne bakın.",
+          });
+        }
       } catch (e) {
         return fail(mailProblem(e));
       }

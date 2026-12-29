@@ -357,6 +357,10 @@ async function mailServer() {
   const again = await post(me, "", "login", student);
   assert.equal(again.verify, true);
   assert.equal(again.cookie, undefined);
+  message = "";
+  await post(me, "", "resend", { email: "yok@okul.example" });
+  assert.equal(message, "");
+  await post(me, "", "resend", { email: student.email });
   const s = (
     await post(me, "", "verify", { email: student.email, code: code() })
   ).cookie;

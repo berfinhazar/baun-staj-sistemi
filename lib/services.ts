@@ -18,10 +18,76 @@ export function mailbox() {
 }
 // SMTP kapıları kapalı sunucularda ileti Brevo'nun HTTPS arayüzünden gider.
 const brevo = () => process.env.BREVO_API_KEY?.trim();
-async function viaBrevo(from: string, mail: Mail) {
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
+const askBrevo = (path: string, init: RequestInit = {}) =>
+  fetch("https://api.brevo.com/v3/" + path, {
+    ...init,
     headers: { "api-key": brevo()!, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(20000),
+  });
+async function refused(res: Response) {
+  const why = (await res.json().catch(() => ({}))) as {
+    code?: string;
+    message?: string;
+  };
+  const code =
+    res.status !== 401
+      ? "BREVO"
+      : /\bIP\b/.test(why.message || "")
+        ? "BREVO_IP"
+        : "BREVO_KEY";
+  return Object.assign(Error("Brevo"), { code });
+}
+// Brevo, doğrulanmamış gönderenin iletisini kabul edip sonra düşürebilir.
+// Bu yüzden gönderen, ilk iletiden önce sorulur.
+const confirmed = new Set<string>();
+export async function senderReady(from = mailbox()?.user || "") {
+  const own = from.toLowerCase();
+  if (!brevo() || confirmed.has(own)) return;
+  const res = await askBrevo("senders");
+  if (res.status === 401) throw await refused(res);
+  if (!res.ok) return;
+  const { senders = [] } = (await res.json()) as {
+    senders?: { email: string; active: boolean }[];
+  };
+  const found = senders.find((s) => s.email.toLowerCase() === own);
+  // Alan adı doğrulanmışsa adres listede olmayabilir, ücretsiz postada bu olmaz.
+  const free = /@(gmail|googlemail|outlook|hotmail|yahoo|icloud)\./.test(own);
+  if (found ? !found.active : free)
+    throw Object.assign(Error("Gönderen"), { code: "BREVO_SENDER" });
+  confirmed.add(own);
+}
+const receipts = new Map<string, string>();
+// Son iletinin Brevo'daki sonucu. Bilinmiyorsa boş döner.
+export async function mailFate(to: string) {
+  const id = receipts.get(to.toLowerCase());
+  if (!id || !brevo()) return "";
+  const res = await askBrevo(
+    "smtp/statistics/events?limit=20&messageId=" + encodeURIComponent(id),
+  ).catch(() => null);
+  if (!res?.ok) return "";
+  const { events = [] } = (await res.json().catch(() => ({}))) as {
+    events?: { event: string }[];
+  };
+  const seen = events.map((e) => e.event);
+  if (seen.includes("delivered")) return "delivered";
+  return (
+    seen.find((e) =>
+      /^(error|blocked|invalid|spam|unsubscribed|bounces|hardBounces|softBounces|deferred)$/.test(
+        e,
+      ),
+    ) || ""
+  );
+}
+export const fateText = (fate: string) =>
+  fate === "deferred" || fate === "softBounces"
+    ? "Alıcının posta sunucusu iletiyi şimdilik bekletiyor. Biraz sonra yeniden deneyin."
+    : fate === "error"
+      ? "Brevo iletiyi göndermedi. Gönderen adresi ve hesabın gönderim iznini Brevo’dan kontrol edin."
+      : "İleti bu adrese teslim edilemedi. Adresi kontrol edin veya başka bir adres kullanın.";
+async function viaBrevo(from: string, mail: Mail) {
+  await senderReady(from);
+  const res = await askBrevo("smtp/email", {
+    method: "POST",
     body: JSON.stringify({
       sender: { email: from, name: "Staj Merkezi" },
       to: [{ email: mail.to }],
@@ -34,12 +100,13 @@ async function viaBrevo(from: string, mail: Mail) {
         })),
       }),
     }),
-    signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok)
-    throw Object.assign(Error("Brevo"), {
-      code: res.status === 401 ? "BREVO_KEY" : "BREVO",
-    });
+  if (!res.ok) throw await refused(res);
+  const { messageId } = (await res.json().catch(() => ({}))) as {
+    messageId?: string;
+  };
+  if (receipts.size > 500) receipts.clear();
+  if (messageId) receipts.set(mail.to.toLowerCase(), messageId);
   return { accepted: [mail.to] };
 }
 type Mail = {
@@ -78,13 +145,17 @@ export function smtp(box: Box | null = mailbox()) {
 export function mailProblem(e: unknown) {
   const code = (e as { code?: string }).code || "";
   if (code === "BREVO_KEY") return "Brevo anahtarı geçersiz.";
+  if (code === "BREVO_IP")
+    return "Brevo bu sunucunun IP adresini engelliyor. Brevo’da Security bölümünden IP engelini kapatın.";
+  if (code === "BREVO_SENDER")
+    return "Gönderen adres Brevo’da doğrulanmamış. Brevo’da Senders bölümünden doğrulayın, sonra yeniden deneyin.";
   if (code === "BREVO")
     return "Brevo iletiyi kabul etmedi. Gönderen adres Brevo’da doğrulanmış olmalı.";
   if (code === "EAUTH")
     return "Posta sunucusu şifreyi kabul etmedi. Gmail’de normal hesap şifresi değil, 16 haneli uygulama şifresi gerekir.";
   if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET", "ETLS"].includes(code))
     return "Posta sunucusuna güvenli bağlantı kurulamadı. Sunucu adını ve internet bağlantısını kontrol edin.";
-  return "Deneme iletisi gönderilemedi. Adresi ve şifreyi kontrol edin.";
+  return "E-posta gönderilemedi. Adresi ve gönderim ayarlarını kontrol edin.";
 }
 export async function telegram(method: string, payload: object) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
