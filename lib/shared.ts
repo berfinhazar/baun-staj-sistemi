@@ -50,6 +50,7 @@ export type RecordRow = {
   file: number;
   audit?: { fail: number; unsure: number; overall: string; excluded: boolean };
   ek3?: string[];
+  concerns?: string[];
   voted: boolean;
   summary?: string;
   comparison: { id: number; result: string }[];
@@ -93,6 +94,7 @@ export type View = {
   unread?: number;
   today: string;
   research?: boolean;
+  access?: { at: string; who: string; student: string; what: string }[];
   pushKey?: string;
 };
 export const templates = [

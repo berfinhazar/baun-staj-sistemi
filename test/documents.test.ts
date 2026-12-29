@@ -8,7 +8,7 @@ const { ready, one, run } = await import("../lib/db");
 const { readEk3, checkEk3, readSheet, officeSheet } =
   await import("../lib/ek3");
 const { inspect } = await import("../lib/vision");
-const { advice, bookDue, bookNote } = await import("../lib/rules");
+const { advice, bookDue, bookNote, concerns } = await import("../lib/rules");
 const { similar } = await import("../lib/similar");
 const { dateAnswer, factAnswer, asksStatus } = await import("../lib/assistant");
 const { trustedEndpoint } = await import("../lib/push");
@@ -113,4 +113,26 @@ test("Defter son günü yönerge ve bölüm ilanına göre hesaplanır", () => {
   assert.match(bookNote("2026-08-28", "2026-10-30"), /30\.10\.2026\.$/);
   assert.match(bookNote("2026-08-28", "2026-10-31"), /komisyon karar/);
   assert.equal(advice("2027-08-23", "2027-09-17").length, 1);
+});
+test("Kapanmayan etiketli dosya sunucuyu kilitlemez", async () => {
+  const { zipSync, strToU8 } = await import("fflate");
+  const { docxRuns } = await import("../lib/form");
+  const start = Date.now();
+  for (const tag of ["<row>", "<row ", "<", "<row><c>"])
+    readSheet(
+      zipSync({ "xl/worksheets/sheet1.xml": strToU8(tag.repeat(400000)) }),
+    );
+  for (const tag of ["<w:tr>", "<w:tr ", "<", "<w:instrText>"])
+    docxRuns("", tag.repeat(200000));
+  assert.ok(Date.now() - start < 5000);
+});
+test("Yönerge hatırlatmaları komisyona çıkar", () => {
+  const r = { start: "2027-07-05", end: "2027-07-28", status: "review" };
+  const at = (no: string, others: { start: string; end: string }[], day = "") =>
+    concerns({ ...r, no }, others, day || "2027-06-01").join(" ");
+  assert.match(at("202713709001", []), /md\. 4/);
+  assert.match(at("202313709001", []), /cumartesi/i);
+  assert.match(at("202313709001", [r]), /çakışan/);
+  assert.match(at("202313709001", [], "2027-07-01"), /4 gün kaldı/);
+  assert.doesNotMatch(at("202313709001", []), /md\. 4|çakışan|gün kaldı/);
 });

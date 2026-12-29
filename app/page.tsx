@@ -13,6 +13,7 @@ import { catalog, documentURL } from "../lib/catalog";
 import { windows } from "../lib/rules";
 import { Conversation, Documents } from "./Conversation";
 import { Statistics, Inbox, Journey, Dates } from "./Workspace";
+import { localTime } from "./Workspace";
 import { Planner } from "./Planner";
 import { Record as Row } from "./Record";
 import { Audit, FilesAndHistory, Findings, type FileRow } from "./Audit";
@@ -1144,6 +1145,21 @@ export default function Page() {
                   </button>
                 </article>
               </>
+            )}
+            {!!v.access?.length && (
+              <article>
+                <h3>Belge erişim kaydı</h3>
+                <p>Komisyonun açtığı öğrenci belgelerinin son 50 kaydı.</p>
+                <details>
+                  <summary>Kayıtları göster</summary>
+                  {v.access.map((a, i) => (
+                    <p className="event" key={i}>
+                      <time>{localTime(a.at)}</time>
+                      {[a.who, a.what, a.student].filter(Boolean).join(" · ")}
+                    </p>
+                  ))}
+                </details>
+              </article>
             )}
             <article>
               <h3>Verilerim</h3>

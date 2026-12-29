@@ -2,7 +2,7 @@
 
 | Deneme | Gözlenen sonuç |
 |---|---|
-| npm test | 30 test geçti. Sentetik imzalı ve imzasız tarama, EK-3 karşılaştırması, büro Excel’i, arşiv ve benzer soru testleri eklendi. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
+| npm test | 32 test geçti. Sentetik imzalı ve imzasız tarama, EK-3 karşılaştırması, büro Excel’i, arşiv ve benzer soru testleri eklendi. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
 | npm run build | Next.js üretim derlemesi ve TypeScript geçti. Node SQLite için deneysel özellik uyarısı verdi. |
 | npm run test:flow | Geçici veritabanında öğrenci, başka öğrenci, başkan ve ikinci üye senaryosu geçti. |
 | Ön kontrol | İmzasız senaryo reddedildi, itiraz ve yeniden yükleme işlendi. Rıza olmadan ve ücretli başvuruda Ek-2 olmadan gönderim engellendi. |

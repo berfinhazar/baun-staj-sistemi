@@ -1,9 +1,16 @@
+import { chmodSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { randomBytes, scryptSync } from "node:crypto";
 import { samples, simulate } from "./documents";
 import { officeSheet } from "./ek3";
 import { stages, type Stage } from "./shared";
-export const db = new DatabaseSync(process.env.STAJ_DB || "staj.sqlite");
+const source = process.env.STAJ_DB || "staj.sqlite";
+export const db = new DatabaseSync(source);
+// Veritabanı kimlik numarası ve evrak içerir. Yalnız uygulama kullanıcısı okur.
+if (source !== ":memory:")
+  try {
+    chmodSync(source, 0o600);
+  } catch {}
 export const run = (sql: string, ...args: SQLInputValue[]) =>
   db.prepare(sql).run(...args);
 export const all = (sql: string, ...args: SQLInputValue[]) =>
@@ -23,6 +30,8 @@ export function atomic<T>(fn: () => T) {
 }
 db.exec(`
 CREATE TABLE IF NOT EXISTS originals(app INTEGER PRIMARY KEY, reason TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attempts(email TEXT PRIMARY KEY,n INTEGER,until INTEGER);
+CREATE TABLE IF NOT EXISTS access(id INTEGER PRIMARY KEY,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,app INTEGER,what TEXT);
 CREATE TABLE IF NOT EXISTS vapid(id INTEGER PRIMARY KEY,public TEXT,secret TEXT);
 CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,owner INTEGER,subscription TEXT);
 CREATE TABLE IF NOT EXISTS advisor(token TEXT PRIMARY KEY,expires INTEGER);

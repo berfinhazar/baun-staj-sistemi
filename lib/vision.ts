@@ -279,7 +279,7 @@ export async function inspect(
         " " +
         strFromU8(xml)
       )
-        .replace(/<[^>]*>/g, " ")
+        .replace(/<[^<>]*>/g, " ")
         .replace(/\s+/g, " ")
         .slice(0, 3400);
       const official = readForm(

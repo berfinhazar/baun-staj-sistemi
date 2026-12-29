@@ -67,7 +67,7 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 
 ## Dosyalar
 
-- [Kural farkları ve kararlar](docs/09-kural-farklari.md), [Kapsam](docs/01-kapsam.md), [mimari ve bütçe](docs/02-mimari.md), [çalışma planı](docs/03-plan.md), [kural eşlemesi](docs/04-denetim.md)
+- [Eksik taraması](docs/10-eksik-taramasi.md), [Kural farkları ve kararlar](docs/09-kural-farklari.md), [Kapsam](docs/01-kapsam.md), [mimari ve bütçe](docs/02-mimari.md), [çalışma planı](docs/03-plan.md), [kural eşlemesi](docs/04-denetim.md)
 - [Orijinal kuralların yerel görünümü](docs/denetim.html), [kural motoru](lib/rules.ts), [yerel model](lib/vision.ts), [veritabanı](lib/db.ts), [asistan ve bildirimler](lib/services.ts)
 - [Masaüstü](docs/merkez.png), [mobil](docs/mobil.png), [öğrenci](docs/ogrenci.png), [komisyon](docs/komisyon.png)
 

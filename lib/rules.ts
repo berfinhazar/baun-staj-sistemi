@@ -444,6 +444,45 @@ export function bookNote(end: string, day: string) {
         " idi. Geciken defterin kabulüne komisyon karar verir."
     : "Defterin son teslim günü " + shown + ".";
 }
+// Komisyona yönergeden hatırlatmalar. Kararı değiştirmez.
+type Period = { start: string; end: string };
+export function concerns(
+  r: Period & { no: string; status: string },
+  others: Period[],
+  today: string,
+) {
+  const notes = advice(r.start, r.end);
+  const count = (sat: boolean) => {
+    let n = 0;
+    for (let s = r.start; s <= r.end && n <= 200; s = nextDay(s))
+      n += work(s, sat);
+    return n;
+  };
+  if (r.start.slice(0, 4) <= r.no.slice(0, 4))
+    notes.push(
+      "Öğrenci ilk bahar yarıyılını tamamlamadan staj yapamaz (yönerge md. 4).",
+    );
+  if (r.start <= r.end && count(false) !== 20 && count(true) === 20)
+    notes.push(
+      "Süre cumartesilerle doluyor. Cumartesi çalışması komisyon onayına tabidir (yönerge md. 5).",
+    );
+  if (others.some((o) => o.start <= r.end && o.end >= r.start))
+    notes.push("Öğrencinin bu tarihlerle çakışan başka bir staj kaydı var.");
+  if (others.length >= 3)
+    notes.push(
+      "Öğrencinin " +
+        others.length +
+        " staj kaydı daha var. Toplam süre en çok 60 iş günüdür (yönerge md. 5).",
+    );
+  const left = Math.round((Date.parse(r.start) - Date.parse(today)) / 86400000);
+  if (left >= 0 && left < 10)
+    notes.push(
+      "Başlangıca " +
+        left +
+        " gün kaldı. Sigorta işlemleri en az 10 gün önce bitmeliydi (yönerge md. 7).",
+    );
+  return notes;
+}
 export const exams: Record<number, { final: string; resit: string }> = {
   2023: { final: "05.06–16.06.2023", resit: "03.07–07.07.2023" },
   2024: { final: "29.05–04.06.2024", resit: "10.06–14.06.2024" },

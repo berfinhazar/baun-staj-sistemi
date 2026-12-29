@@ -1,4 +1,5 @@
 import type { Fields } from "./rules";
+import { elements, without } from "./xml";
 // Resmî KDYS.FR.0296 düzenini etiket ve hücre konumundan okur. Model kullanmaz.
 export type Run = {
   s: string;
@@ -324,29 +325,32 @@ export function docxRuns(header: string, body: string) {
   let y = 0;
   const decode = (xml: string) =>
     tidy(
-      xml
-        .replace(/<w:instrText[^>]*>[\s\S]*?<\/w:instrText>/g, "")
-        .replace(/<w:(?:tab|br)[^>]*\/>|<\/w:p>/g, " ")
-        .replace(/<[^>]+>/g, "")
+      without(xml, "w:instrText")
+        .replace(/<w:(?:tab|br)[^<>]*\/>|<\/w:p>/g, " ")
+        .replace(/<[^<>]+>/g, "")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
         .replace(/&amp;/g, "&"),
     );
   for (const xml of [header, body]) {
-    for (const part of xml.split(/(<w:tr[ >][\s\S]*?<\/w:tr>)/)) {
-      if (/^<w:tr[ >]/.test(part)) {
-        y += 40;
-        [...part.matchAll(/<w:tc[ >][\s\S]*?<\/w:tc>/g)].forEach((c, i) => {
-          const s = decode(c[0]);
-          if (s) runs.push({ s, x: i * 200, y, w: 100 });
-        });
-      } else
-        for (const p of part.split("</w:p>")) {
-          const s = decode(p);
-          if (s) runs.push({ s, x: 0, y: (y += 40), w: 100 });
-        }
+    const paragraphs = (part: string) => {
+      for (const p of part.split("</w:p>")) {
+        const s = decode(p);
+        if (s) runs.push({ s, x: 0, y: (y += 40), w: 100 });
+      }
+    };
+    let at = 0;
+    for (const row of elements(xml, "w:tr")) {
+      paragraphs(xml.slice(at, row.from));
+      at = row.to;
+      y += 40;
+      elements(row.body, "w:tc").forEach((c, i) => {
+        const s = decode(c.body);
+        if (s) runs.push({ s, x: i * 200, y, w: 100 });
+      });
     }
+    paragraphs(xml.slice(at));
   }
   return runs;
 }

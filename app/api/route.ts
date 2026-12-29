@@ -10,7 +10,7 @@ import { samples, spreadsheet } from "../../lib/documents";
 import { type RecordRow, type Stage } from "../../lib/shared";
 
 import { inspect, notebook, readDiary } from "../../lib/vision";
-import { ids, compare, parseDate } from "../../lib/rules";
+import { concerns, ids, compare, parseDate } from "../../lib/rules";
 import {
   chatReply,
   review,
@@ -35,6 +35,13 @@ function user(req: NextRequest) {
     Date.now(),
   );
 }
+const seen = (who: unknown, app: unknown, what: string) =>
+  run(
+    "INSERT INTO access(who,app,what) VALUES(?,?,?)",
+    Number(who),
+    Number(app),
+    what,
+  );
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
@@ -163,12 +170,13 @@ export async function GET(req: NextRequest) {
         });
   if (q.has("file")) {
     const f = one(
-      "SELECT data,ext FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (?=1 OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
+      "SELECT data,ext,kind,app FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (?=1 OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
       Number(q.get("file")),
       u.admin,
       u.admin,
       u.id,
     );
+    if (f && u.admin) seen(u.id, f.app, String(f.kind));
     return f
       ? download(f.data as Uint8Array, String(f.ext), "evrak")
       : fail("Belge bulunamadı.", 404);
@@ -182,6 +190,7 @@ export async function GET(req: NextRequest) {
         done ? "done" : "approved",
       ) as unknown as RecordRow[]
     ).filter((r) => !ids || ids.includes(r.id));
+    seen(u.id, 0, "Excel · " + rows.length + " öğrenci");
     return download(
       done ? spreadsheet(rows) : officeFile(rows),
       "xlsx",
@@ -247,6 +256,20 @@ export async function GET(req: NextRequest) {
             }
           : undefined,
       ek3: blind ? undefined : report?.ek3,
+      concerns:
+        !blind &&
+        u.admin === 1 &&
+        ["review", "appeal", "approved", "sent"].includes(String(r.status))
+          ? concerns(
+              r as unknown as RecordRow,
+              all(
+                "SELECT start,end FROM apps WHERE owner=? AND id!=? AND status NOT IN ('error','revise')",
+                r.owner,
+                r.id,
+              ) as { start: string; end: string }[],
+              today(),
+            )
+          : undefined,
       history: JSON.stringify(history),
       summary:
         u.admin === 1
@@ -275,6 +298,11 @@ export async function GET(req: NextRequest) {
       today: today(),
       user: u,
       rows,
+      access: office
+        ? all(
+            "SELECT at,who.name AS who,what,(SELECT s.name FROM apps JOIN users s ON s.id=owner WHERE apps.id=access.app) AS student FROM access JOIN users who ON who.id=access.who ORDER BY access.id DESC LIMIT 50",
+          )
+        : undefined,
       address: office ? one("SELECT address FROM settings")?.address : "",
       questions: all(
         `SELECT q.*,u.name AS student,u.no AS studentNo FROM questions q JOIN users u ON q.owner=u.id WHERE ? OR q.owner=? ORDER BY q.id DESC LIMIT 2000`,
@@ -417,15 +445,27 @@ export async function POST(req: NextRequest) {
       );
     const success = NextResponse.json({ ok: true });
     if (action === "login") {
-      const u = one("SELECT * FROM users WHERE email=?", get("email"));
-      if (
-        !u ||
-        !timingSafeEqual(
-          scryptSync(get("password"), String(u.salt), 32),
-          u.hash as Uint8Array,
-        )
-      )
+      const email = get("email").slice(0, 200);
+      run("DELETE FROM attempts WHERE until<?", Date.now());
+      run("DELETE FROM sessions WHERE expires<?", Date.now());
+      if (Number(one("SELECT n FROM attempts WHERE email=?", email)?.n) >= 8)
+        return fail("Çok fazla deneme yapıldı. 15 dakika sonra deneyin.", 429);
+      const u = one("SELECT * FROM users WHERE email=?", email);
+      // Kayıtsız adreste de aynı süre harcanır, hesabın varlığı anlaşılmaz.
+      const hash = scryptSync(
+        get("password").slice(0, 200),
+        String(u?.salt || "-"),
+        32,
+      );
+      if (!u || !timingSafeEqual(hash, u.hash as Uint8Array)) {
+        run(
+          "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(email) DO UPDATE SET n=n+1,until=excluded.until",
+          email,
+          Date.now() + 900000,
+        );
         return fail("E-posta veya parola hatalı.");
+      }
+      run("DELETE FROM attempts WHERE email=?", email);
       const token = randomBytes(32).toString("hex");
       run(
         "INSERT INTO sessions VALUES(?,?,?)",
@@ -436,6 +476,9 @@ export async function POST(req: NextRequest) {
       success.cookies.set("staj", token, {
         httpOnly: true,
         sameSite: "strict",
+        secure:
+          req.nextUrl.protocol === "https:" ||
+          req.headers.get("x-forwarded-proto") === "https",
         path: "/",
         maxAge: 28800,
       });
@@ -444,6 +487,16 @@ export async function POST(req: NextRequest) {
     const u = user(req);
     if (action === "ask") {
       if (!note) return fail("Bir soru yazın.");
+      if (
+        u &&
+        Number(
+          one(
+            "SELECT count(*) n FROM questions WHERE owner=? AND created>datetime('now','-1 hour')",
+            u.id,
+          )?.n,
+        ) >= 30
+      )
+        return fail("Bir saatte en çok 30 soru sorabilirsiniz.", 429);
       return NextResponse.json(
         await chatReply(
           note,
@@ -635,7 +688,8 @@ export async function POST(req: NextRequest) {
         "readNo" in result &&
         /^\d{12}$/.test(result.readNo || "") &&
         result.readNo !== account;
-      const table = get("demo")
+      // Yalnız hazır eğitim formu EK-3 kontrolünden muaftır.
+      const table = !("readNo" in result)
         ? []
         : checkEk3(readEk3(docs[1].data), { no: account, start, end, paid });
       Object.assign(result, { ek3: table });
@@ -970,7 +1024,9 @@ export async function POST(req: NextRequest) {
       }
       return fail();
     });
-  } catch {
+  } catch (e) {
+    // Yalnız hata türü yazılır, form içeriği günlüğe düşmez.
+    console.error("İstek işlenemedi:", e instanceof Error ? e.name : "Hata");
     return fail(
       "Alanları ve dosya biçimini kontrol edin. Dosya başına sınır 5 MB.",
     );

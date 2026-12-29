@@ -1,6 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { advice, bookNote } from "../lib/rules";
+import { bookNote } from "../lib/rules";
 import { stages, type RecordRow } from "../lib/shared";
 import {
   Audit,
@@ -139,13 +139,13 @@ export function Record({
                 <>
                   <h4>Ön kontrolde öne çıkanlar</h4>
                   <Findings r={r} />
-                  {advice(r.start, r.end).map((n) => (
-                    <p className="hint" key={n}>
-                      {n}
-                    </p>
-                  ))}
                 </>
               )}
+              {r.concerns?.map((n) => (
+                <p className="hint" key={n}>
+                  {n}
+                </p>
+              ))}
               <details>
                 <summary>Denetim raporu ve EK-1 önizleme · 25 madde</summary>
                 <Audit r={r} />

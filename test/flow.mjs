@@ -251,6 +251,27 @@ try {
     ["soru;cevap\nGemide staj olur mu?;Mühendis varsa olur."],
     "a.csv",
   );
+  const blank = await post(other, "apply", {
+    ...real,
+    demo: "on",
+    Form: await scan("tarama", "d.pdf"),
+  });
+  assert.ok(blank.ok && (await latest(other)).ek3.length);
+  assert.ok((await state(admin)).access.length);
+  assert.equal((await state(s)).access, undefined);
+  const guess = { email: "uye@example.test", password: "yanlis" };
+  for (let i = 0; i < 8; i++) await post("", "login", guess, false);
+  const locked = await post(
+    "",
+    "login",
+    { ...guess, password: "Demo-uye" },
+    false,
+  );
+  assert.equal(locked.status, 429);
+  assert.match(
+    (await get()).headers.get("content-security-policy"),
+    /frame-ancestors 'self'/,
+  );
   await post(s, "importQA", { Arşiv: archive }, false);
   await post(admin, "importQA", { Arşiv: archive });
   assert.match(

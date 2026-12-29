@@ -2,6 +2,7 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { plain } from "./form";
+import { elements } from "./xml";
 import { identity, parseDate } from "./rules";
 import type { RecordRow } from "./shared";
 // EK-3 (Staj ve Staj Ücretlerine İşsizlik Fonu Katkı Listesi) sütunları.
@@ -39,8 +40,8 @@ const entities = (s: string) =>
     .replace(/&amp;/g, "&");
 const inner = (xml: string) =>
   entities(
-    [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
-      .map((m) => m[1])
+    elements(xml, "t")
+      .map((e) => e.body)
       .join(""),
   );
 // İlk çalışma sayfasını satır ve sütun dizisine çevirir.
@@ -54,33 +55,26 @@ export function readSheet(data: Uint8Array): string[][] {
     .filter((n) => n.includes("worksheets"))
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0];
   if (!name) return [];
-  const strings = [
-    ...strFromU8(files["xl/sharedStrings.xml"] || new Uint8Array()).matchAll(
-      /<si>([\s\S]*?)<\/si>/g,
-    ),
-  ].map((m) => inner(m[1]));
-  return [
-    ...strFromU8(files[name]).matchAll(
-      /<row(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/row>)/g,
-    ),
-  ].map((row) => {
+  const strings = elements(
+    strFromU8(files["xl/sharedStrings.xml"] || new Uint8Array()),
+    "si",
+  ).map((e) => inner(e.body));
+  return elements(strFromU8(files[name]), "row").map((row) => {
     const cells: string[] = [];
     let next = 0;
-    for (const c of (row[1] || "").matchAll(
-      /<c(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/c>)/g,
-    )) {
-      const at = c[1]?.match(/r="([A-Z]{1,3})\d+"/)?.[1];
+    for (const c of elements(row.body, "c")) {
+      const at = c.attrs.match(/r="([A-Z]{1,3})\d+"/)?.[1];
       const column = at
         ? [...at].reduce((v, x) => v * 26 + x.charCodeAt(0) - 64, 0) - 1
         : next;
       next = column + 1;
-      const type = c[1]?.match(/\bt="(\w+)"/)?.[1];
-      const value = c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? "";
+      const type = c.attrs.match(/\bt="(\w+)"/)?.[1];
+      const value = elements(c.body, "v")[0]?.body ?? "";
       cells[column] =
         type === "s"
           ? (strings[+value] ?? "")
           : type === "inlineStr"
-            ? inner(c[2] || "")
+            ? inner(c.body)
             : entities(value);
     }
     return Array.from(cells, (v) => (v ?? "").replace(/\s+/g, " ").trim());
