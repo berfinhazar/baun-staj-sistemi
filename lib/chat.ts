@@ -8,8 +8,9 @@ import {
   outsideReply as outOfScope,
   mailbox,
 } from "./services";
-import { faq } from "./shared";
+import { faq, forwarded, nearly } from "./shared";
 import { similarity } from "./similar";
+import { closest, sources } from "./sources";
 import {
   asksStatus,
   dateAnswer,
@@ -54,7 +55,7 @@ export function named(owner: number, text: string) {
 }
 
 export const pending =
-  "Bu sorunun yanıtı kaynaklarda bulunamadı. Komisyona ilettim.";
+  "Kaynaklarda bu soruyla ilgili bilgi bulamadım. Komisyona ilettim, yanıt gelince bildirim alacaksınız.";
 const tokens = (s: string) =>
   new Set(
     normalize(s)
@@ -259,7 +260,9 @@ function references(q: string, previous: string, prior: string[][]) {
     ...prior.map(([a, b]) => [a, b, "Komisyon"]),
     ...faq.map(([a, b], i) => [a, b, "Rehber " + (i + 1)]),
     ...knowledge,
+    ...sources.map(([a, b, , source]) => [a, b, source]),
   ];
+  const near = closest(q, previous);
   const scored = docs
     .map(([a, b, source], i) => {
       const title = tokens(a),
@@ -267,6 +270,7 @@ function references(q: string, previous: string, prior: string[][]) {
       const direct = overlap(terms, title);
       let score = direct * 5 + overlap(terms, body) * 2 + overlap(back, title);
       if (preferred.has(i - prior.length)) score += 16;
+      if (near && b === near.text) score += 40;
       if (source === "Komisyon" && direct >= 2 && direct >= title.size * 0.5)
         score += 24;
       if (
@@ -353,7 +357,10 @@ Normal yanıtta ilk satıra sadece kullandığın kaynakların sıra numaraları
     if (!m || /^(YOK|DIS)\b/.test(m[2]) || personal(m[2])) return "";
     const cited = m[1].split(",").map((n) => matches[Number(n) - 1]);
     if (cited.some((x) => !x)) return "";
-    const numbers = new Set(cited.flatMap((x) => x.text.match(/\d+/g) ?? []));
+    // Öğrencinin kendi yazdığı sayı (örneğin 15 Temmuz) yanıtta geçebilir.
+    const numbers = new Set(
+      [q, ...cited.map((x) => x.text)].flatMap((x) => x.match(/\d+/g) ?? []),
+    );
     if (
       m[2]
         .replace(/^\s*\d[.)] /gm, "")
@@ -395,9 +402,13 @@ export async function chatReply(
     };
   if (!owner) {
     const answer = local(q, [], previous) || clarify(q);
+    const near = answer ? null : closest(q, previous);
     return {
       answer:
         answer ||
+        (near &&
+          nearly(near.text + "\n\nKaynak · " + near.source) +
+            " Komisyona sormak için öğrenci girişi yapın.") ||
         "Kaynaklarda yanıt bulamadım. Komisyona iletmek için öğrenci girişi yapın.",
       thread: "",
     };
@@ -472,7 +483,19 @@ export async function chatReply(
     );
     // Öğrencinin adı, firması veya numarası geçen soru dışarı gitmez.
     const known = named(owner, q + " " + context + " " + memory);
-    if (used < 20 && !known && !personal(q) && !personal(context)) {
+    // Herkes kayıt olabildiği için sitenin toplam model çağrısı da sınırlıdır.
+    const total = Number(
+      one(
+        "SELECT count(*) AS n FROM chat_budget WHERE at>datetime('now','-1 day')",
+      )?.n,
+    );
+    if (
+      used < 20 &&
+      total < 200 &&
+      !known &&
+      !personal(q) &&
+      !personal(context)
+    ) {
       const shared = all(
         "SELECT question,answer FROM questions WHERE verified=1 AND shared=1 AND answer!='' ORDER BY updated DESC,id DESC LIMIT 100",
       )
@@ -488,12 +511,18 @@ export async function chatReply(
       }
     }
   }
+  // Kesin yanıt yoksa en yakın kaynak gösterilir, soru yine komisyona gider.
+  const near = answer ? null : closest(q, context);
+  if (near) {
+    answer = near.text + "\n\nKaynak · " + near.source;
+    origin = "En yakın kaynak";
+  }
   const status =
     answer === outOfScope
       ? "outside"
       : own
         ? "system"
-        : answer
+        : answer && !near
           ? "open"
           : "pending";
   if (!answer) origin = "Komisyon bekleniyor";
@@ -508,21 +537,28 @@ export async function chatReply(
       status,
       answer,
     );
-    if (!answer)
+    if (status === "pending")
       tellOffice("Yanıt bekleyen soru · " + q.slice(0, 100), conversation);
-    else if (status === "open") {
+    else if (status === "open")
       tellOffice("Yeni soru · " + q.slice(0, 100), conversation);
-      // Öğrenci yanıtı zaten sohbette görür. Bu kayıt yalnız e-posta içindir.
-      if (mailbox())
-        run(
-          "INSERT INTO notes(owner,thread,message,seen) VALUES(?,?,?,CURRENT_TIMESTAMP)",
-          owner,
-          conversation,
-          "Asistan sorunuzu yanıtladı. “" + q.slice(0, 80) + "” · " + answer,
-        );
-    }
+    // Öğrenci yanıtı zaten sohbette görür. Bu kayıt yalnız e-posta içindir.
+    if (answer && ["open", "pending"].includes(status) && mailbox())
+      run(
+        "INSERT INTO notes(owner,thread,message,seen) VALUES(?,?,?,CURRENT_TIMESTAMP)",
+        owner,
+        conversation,
+        (near
+          ? "Asistan en yakın bilgiyi buldu. “"
+          : "Asistan sorunuzu yanıtladı. “") +
+          q.slice(0, 80) +
+          "” · " +
+          (near ? nearly(answer) + forwarded : answer),
+      );
   });
-  return { thread: conversation, answer: answer || pending };
+  return {
+    thread: conversation,
+    answer: near ? nearly(answer) + forwarded : answer || pending,
+  };
 }
 export function review(
   id: number,

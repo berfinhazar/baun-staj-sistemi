@@ -9,7 +9,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Question, type View } from "../lib/shared";
+import { forwarded, nearly, type Question, type View } from "../lib/shared";
 import { similar } from "../lib/similar";
 import { documentURL, documentParts } from "../lib/catalog";
 export function Documents({ text }: { text: string }) {
@@ -71,7 +71,9 @@ function Messages({ item, chair }: { item: Question; chair: boolean }) {
         <div>
           <Documents
             text={
-              item.answer ||
+              (item.answer && item.status === "pending"
+                ? nearly(item.answer) + forwarded
+                : item.answer) ||
               (item.status === "wrong"
                 ? "Komisyon önceki yanıtı yanlış işaretledi. Yeni yanıt bekleniyor."
                 : "Bu soruyu komisyona ilettim. Yanıt gelince bildirim alacaksınız.")

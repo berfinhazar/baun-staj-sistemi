@@ -32,6 +32,8 @@ if (guest)
     "STAJ_KEY_FILE",
   ])
     delete process.env[k];
+// Yayındaki sitede ilk açılışta kurgu kayıtlar hazır gelir, örnek hesaplar giriş yapamaz.
+const examples = !demo && process.env.STAJ_SAMPLES?.trim() === "1";
 const source =
   process.env.NEXT_PHASE === "phase-production-build"
     ? ":memory:"
@@ -138,7 +140,7 @@ CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,address TEXT);
 DROP TRIGGER IF EXISTS queue;
 CREATE TRIGGER queue AFTER INSERT ON notes BEGIN
  INSERT INTO outbox(note,channel,state) SELECT NEW.id,COALESCE(p.channel,'EMAIL'),'pending' FROM users u LEFT JOIN preferences p ON p.owner=u.id
-  WHERE u.id=NEW.owner AND COALESCE(p.channel,CASE WHEN (u.verified=1 OR u.admin>0) AND u.email NOT LIKE '%.test' THEN 'EMAIL' ELSE 'WEB' END)!='WEB';
+  WHERE u.id=NEW.owner AND COALESCE(p.channel,CASE WHEN (u.verified=1 OR u.admin>0) AND u.email LIKE '%@%' AND u.email NOT LIKE '%.test' THEN 'EMAIL' ELSE 'WEB' END)!='WEB';
 END;
 CREATE TABLE IF NOT EXISTS slips(app INTEGER PRIMARY KEY,summary TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(app INTEGER PRIMARY KEY,days INTEGER,reason TEXT,at TEXT,objection TEXT,objected TEXT,answer TEXT);
@@ -167,6 +169,10 @@ atomic(() => {
   extend("users", {
     verified: "INTEGER DEFAULT 0",
     must: "INTEGER DEFAULT 0",
+    // Başkanlığı devreden hesap. Ayarları yönetir, başkan bildirimi almaz.
+    tech: "INTEGER DEFAULT 0",
+    // Kodla girilen komisyon başkanı hesabı.
+    coded: "INTEGER DEFAULT 0",
     created: "TEXT",
     informed: "TEXT",
   });
@@ -264,7 +270,7 @@ export function advance(id: number, status: Stage, note = "", who = 0) {
 // Başkan hesaplarının hepsine bildirim bırakır.
 export const tellOffice = (message: string, thread: string | null = null) =>
   run(
-    "INSERT INTO notes(owner,thread,message) SELECT id,?,? FROM users WHERE admin=1",
+    "INSERT INTO notes(owner,thread,message) SELECT id,?,? FROM users WHERE admin=1 AND (tech=0 OR NOT EXISTS (SELECT 1 FROM users WHERE admin=1 AND tech=0))",
     thread,
     message,
   );
@@ -477,7 +483,7 @@ const seed = async () => {
         salt,
         scryptSync("Demo-" + (i || "hoca"), salt, 32),
       );
-      if (!i || i > (guest ? 15 : 13)) return;
+      if (!i || i > (guest || examples ? 15 : 13)) return;
       // 14. örnekte 25 iş günü var, ön kontrol geri çevirir.
       const [start, end] =
         i === 14 ? ["2026-07-20", "2026-08-21"] : ["2026-08-03", "2026-08-28"];
@@ -556,11 +562,55 @@ export async function freshGuest() {
   const at = Number(one("SELECT refreshed FROM settings")?.refreshed);
   if (guest && Date.now() - at > 86400000) await resetGuest();
 }
+// Kod büyük harfe çevrilir, tire ve boşluk sayılmaz.
+export const cleanCode = (code: string) =>
+  code.toLocaleUpperCase("en").replace(/[^A-Z0-9]/g, "");
+export function codedChair(code: string) {
+  const salt = randomBytes(16).toString("hex"),
+    hash = scryptSync(cleanCode(code), salt, 32);
+  const old = one("SELECT id FROM users WHERE coded=1");
+  if (old) {
+    run("UPDATE users SET salt=?,hash=? WHERE id=?", salt, hash, old.id);
+    run("DELETE FROM sessions WHERE uid=?", old.id);
+    return Number(old.id);
+  }
+  return Number(
+    run(
+      "INSERT INTO users(name,no,email,admin,salt,hash,verified,coded,created,informed) VALUES('Komisyon Başkanı','','',1,?,?,1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+      salt,
+      hash,
+    ).lastInsertRowid,
+  );
+}
 export const ready = (async () => {
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
   if (guest) await freshGuest();
   else if (demo) await seed();
+  else if (examples && !one("SELECT id FROM users")) {
+    await seed();
+    await showcase();
+  }
+  const given = process.env.STAJ_CHAIR_CODE?.trim() || "";
+  if (!demo && given && !one("SELECT id FROM users WHERE coded=1")) {
+    if (cleanCode(given).length < 12)
+      throw Error("STAJ_CHAIR_CODE en az 12 harf veya rakam olmalı.");
+    const id = codedChair(given);
+    run(
+      "INSERT INTO notes(owner,thread,message) SELECT ?,thread,message FROM notes WHERE owner=1 AND ?",
+      id,
+      Number(examples),
+    );
+    run("DELETE FROM outbox");
+    const mail = process.env.STAJ_CHAIR_EMAIL?.trim();
+    if (mail)
+      run(
+        "INSERT INTO preferences(owner,channel,email) VALUES(?,'EMAIL',?)",
+        id,
+        mail,
+      );
+  }
   const code = setupCode();
-  if (code && process.env.NEXT_PHASE !== "phase-production-build")
+  if (code)
     console.log(
       "\nİlk kurulum kodu: " +
         code +

@@ -5,6 +5,7 @@ export type Reply = {
   error?: string;
   verify?: boolean;
   password?: string;
+  code?: string;
   email?: string;
 } | void;
 export type Send = (
@@ -86,6 +87,7 @@ const titles = {
   verify: "E-postanı doğrula",
   reset: "Yeni parola belirle",
   setup: "İlk kurulum",
+  chairLogin: "Komisyon başkanı girişi",
 };
 type Mode = keyof typeof titles;
 export function SignIn({ v, send }: { v: View; send: Send }) {
@@ -175,17 +177,32 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
                 />
               </label>
             )}
-            <label>
-              E-posta
-              <input
-                type="email"
-                required
-                autoComplete="username"
-                name="email"
-                value={email}
-                onChange={(e) => keep(e.target.value)}
-              />
-            </label>
+            {mode === "chairLogin" ? (
+              <label>
+                Başkan kodu
+                <input
+                  name="code"
+                  required
+                  maxLength={40}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder="XXXX-XXXX-XXXX"
+                />
+              </label>
+            ) : (
+              <label>
+                E-posta
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  name="email"
+                  value={email}
+                  onChange={(e) => keep(e.target.value)}
+                />
+              </label>
+            )}
             {["verify", "reset"].includes(mode) && (
               <label>
                 Doğrulama kodu
@@ -224,10 +241,20 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
                   verify: "Doğrula",
                   reset: "Parolayı kaydet",
                   setup: "Hesabı oluştur",
+                  chairLogin: "Başkan olarak gir",
                 }[mode]
               }
             </button>
           </form>
+        )}
+        {mode === "login" && v.coded && (
+          <button
+            type="button"
+            className="light codeEntry"
+            onClick={() => go("chairLogin")}
+          >
+            Komisyon başkanı koduyla gir
+          </button>
         )}
         <p className="row">
           {mode === "login" ? (
@@ -365,6 +392,19 @@ export function MyData({ v, send }: { v: View; send: Send }) {
   );
 }
 function Issued({ reply }: { reply: Reply }) {
+  if (reply?.code)
+    return (
+      <div className="warning" role="status">
+        <b>Komisyon başkanı kodu</b>
+        <p>
+          <code>{reply.code}</code>
+        </p>
+        <p>
+          Hoca giriş sayfasında “Komisyon başkanı koduyla gir”e basıp bu kodu
+          yazar. Kod bir daha gösterilmez, eski kod artık çalışmaz.
+        </p>
+      </div>
+    );
   if (!reply?.password) return null;
   return (
     <div className="warning" role="status">
@@ -428,6 +468,30 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
         </label>
         <button>Üye ekle</button>
       </form>
+      {!v.guest && !v.demo && (
+        <div className="codeBox">
+          <h4>Komisyon başkanı kodu</h4>
+          <p>
+            Hoca bu kodla, e-posta ve parola yazmadan başkan hesabına girer.
+            {!v.user?.coded &&
+              " Kod oluşturunca başkanlık o hesaba geçer. Siz teknik yönetici olarak kalırsınız ve başkan bildirimleri size gelmez."}
+          </p>
+          <div className="row">
+            <button type="button" onClick={() => act("chairCode", 0)}>
+              {v.coded ? "Kodu yenile" : "Kod oluştur"}
+            </button>
+            {!!v.user?.tech && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => send("resume")}
+              >
+                Başkan bildirimlerini yeniden al
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <input
         type="search"
         aria-label="Hesap ara"
@@ -442,11 +506,13 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
               <b>{a.name}</b>
               <small>
                 {a.admin === 1
-                  ? "Komisyon başkanı"
+                  ? a.tech
+                    ? "Teknik yönetici"
+                    : "Komisyon başkanı"
                   : a.admin
                     ? "Komisyon üyesi"
                     : a.no + " · " + a.apps + " başvuru"}{" "}
-                · {a.email}
+                {a.coded ? "· Kodla girer" : "· " + a.email}
                 {!a.admin && !a.verified && " · E-posta doğrulanmadı"}
               </small>
             </div>
@@ -459,12 +525,14 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
             </button>
             {open === a.id && (
               <div className="manage">
-                <button
-                  className="light"
-                  onClick={() => act("temporary", a.id)}
-                >
-                  Geçici parola ver
-                </button>
+                {!a.coded && (
+                  <button
+                    className="light"
+                    onClick={() => act("temporary", a.id)}
+                  >
+                    Geçici parola ver
+                  </button>
+                )}
                 {!a.verified && (
                   <button
                     className="light"

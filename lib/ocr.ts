@@ -48,8 +48,7 @@ function skew({ data, width, height }: Bitmap) {
   return best;
 }
 // Tablo çizgileri ve gri etiket zemini silinir, yazılar kalır.
-function withoutLines({ data, width, height }: Bitmap) {
-  const out = new Uint8ClampedArray(data.length);
+function withoutLines({ data, width, height }: Bitmap, out: Uint8ClampedArray) {
   const dark = new Uint8Array(width * height);
   for (let i = 0; i < dark.length; i++) {
     const v = shade(data, i * 4);
@@ -83,7 +82,26 @@ export async function stop() {
   await (await shared)?.terminate();
   shared = undefined;
 }
+// Az bellekli sunucuda her sayfadan sonra yer açılır, iş bitince okuyucu kapanır.
+const lean = process.env.STAJ_LIVE === "1";
+let idle: NodeJS.Timeout | undefined;
+let collect: (() => void) | undefined;
+async function tidy() {
+  if (!lean) return;
+  if (!collect) {
+    const [v8, vm] = await Promise.all([import("node:v8"), import("node:vm")]);
+    v8.setFlagsFromString("--expose-gc");
+    collect = vm.runInNewContext("gc") as () => void;
+  }
+  collect();
+  clearTimeout(idle);
+  idle = setTimeout(() => {
+    queue = queue.then(stop, stop);
+  }, 30000);
+  idle.unref();
+}
 export async function scan(jpeg: Buffer) {
+  await tidy();
   const image = await loadImage(jpeg);
   const width = 1650,
     height = Math.round((image.height / image.width) * width);
@@ -103,14 +121,17 @@ export async function scan(jpeg: Buffer) {
     ctx.restore();
   }
   const page = ctx.getImageData(0, 0, width, height);
+  // Kullanılmayan tuvalin belleği hemen geri verilir.
+  canvas.width = canvas.height = 1;
   const clean = createCanvas(width, height);
   const pixels = clean.getContext("2d").createImageData(width, height);
-  const ruled = withoutLines(page);
-  pixels.data.set(ruled);
+  const ruled = withoutLines(page, pixels.data);
   clean.getContext("2d").putImageData(pixels, 0, 0);
   const task = queue.then(async () => {
     const w = await worker();
-    return w.recognize(clean.toBuffer("image/png"), {}, { blocks: true });
+    const png = clean.toBuffer("image/png");
+    collect?.();
+    return w.recognize(png, {}, { blocks: true });
   });
   queue = task.catch(() => {});
   const { data } = await task;

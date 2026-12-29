@@ -218,6 +218,7 @@ export default function Page() {
         [
           "login",
           "visit",
+          "chairLogin",
           "demoReset",
           "register",
           "setup",
@@ -851,7 +852,9 @@ export default function Page() {
                 <small>
                   {v.user?.name} ·{" "}
                   {chair
-                    ? "Komisyon başkanı"
+                    ? v.user?.tech
+                      ? "Teknik yönetici"
+                      : "Komisyon başkanı"
                     : admin
                       ? "Komisyon üyesi"
                       : "Öğrenci"}
@@ -868,7 +871,7 @@ export default function Page() {
                 <button onClick={() => apply()}>+ Yeni başvuru</button>
               )}
             </div>
-            {v.guest && chair && (
+            {chair && (v.guest || (v.live && !!v.samples)) && (
               <Tour
                 show={(k, id) => {
                   select(k);
@@ -883,7 +886,11 @@ export default function Page() {
                   );
                 }}
                 nav={nav}
-                student={() => void visit(send, "student")}
+                student={() =>
+                  v.guest
+                    ? void visit(send, "student")
+                    : void (window.location.href = v.demoUrl + "/#ogrenci")
+                }
               />
             )}
             {admin &&
@@ -1309,7 +1316,9 @@ export default function Page() {
               <h2>Ayarlar</h2>
             </div>
             {!member && <Devices v={v} send={send} submit={submit} />}
-            {!v.guest && <ChangePassword must={false} send={send} />}
+            {!v.guest && !v.user?.coded && (
+              <ChangePassword must={false} send={send} />
+            )}
             {chair && (
               <>
                 {!v.guest && <Mailbox v={v} send={send} />}
@@ -1410,7 +1419,9 @@ export default function Page() {
         )}
         <footer>
           BAÜN · Bilgisayar Mühendisliği
-          {v.demo && " / Eğitim ortamı. Yalnızca örnek veri kullanın."}
+          {v.live
+            ? " / Ders projesidir, üniversitenin resmî sitesi değildir. Gerçek kimlik bilgisi ve belge yüklemeyin."
+            : v.demo && " / Eğitim ortamı. Yalnızca örnek veri kullanın."}
         </footer>
       </main>
       {!admin && !v.user?.must && tab !== "Sorular" && (

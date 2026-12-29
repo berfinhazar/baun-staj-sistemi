@@ -117,6 +117,8 @@ export type View = {
     admin: number;
     must: number;
     verified: number;
+    tech?: number;
+    coded?: number;
   };
   demo?: boolean;
   setup?: boolean;
@@ -131,6 +133,8 @@ export type View = {
     email: string;
     admin: number;
     verified: number;
+    tech?: number;
+    coded?: number;
     created: string;
     apps: number;
   }[];
@@ -139,6 +143,8 @@ export type View = {
   results?: { due: string; n: number }[];
   home?: string;
   demoUrl?: string;
+  live?: boolean;
+  coded?: boolean;
   samples?: number;
   retain?: number;
   expired?: {
@@ -191,6 +197,13 @@ export const templates = [
   "EK-1A dönem içi",
   "Fazla iş günü",
 ];
+// Kesin yanıt bulunmadığında en yakın bilginin öncesine ve sonrasına yazılır.
+export const nearly = (answer: string) =>
+  "Sorunuzun kesin yanıtını kaynaklarda bulamadım. En yakın bilgi şöyle.\n\n" +
+  answer +
+  "\n\nBu bilgi durumunuza tam uymayabilir.";
+export const forwarded =
+  " Sorunuzu komisyona da ilettim, yanıt gelince bildirim alacaksınız.";
 export const faq = [
   [
     "Ücretli staj için hangi belgeler gerekli?",

@@ -1,9 +1,9 @@
-import { writeFileSync, renameSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
 import { readFile as readDocument } from "node:fs/promises";
 import path from "node:path";
 import { catalog } from "../../lib/catalog";
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
 import {
   all,
@@ -19,10 +19,12 @@ import {
   setupCode,
   tellOffice,
   terms,
+  cleanCode,
+  codedChair,
 } from "../../lib/db";
 import * as accounts from "../../lib/accounts";
 import * as privacy from "../../lib/privacy";
-import { samples, spreadsheet } from "../../lib/documents";
+import { digest, samples, spreadsheet } from "../../lib/documents";
 import { type RecordRow, type Stage } from "../../lib/shared";
 
 import {
@@ -66,6 +68,7 @@ import {
 } from "../../lib/services";
 import { PDFDocument } from "pdf-lib";
 import { after } from "next/server";
+import { keep } from "../../lib/vault";
 export const runtime = "nodejs";
 // Aynı bilgisayardaki sunucular birbirinin oturum çerezini kullanmaz.
 const cookie =
@@ -74,10 +77,31 @@ const cookie =
   (process.env.PORT && process.env.PORT !== "3100"
     ? "_" + process.env.PORT
     : "");
+// Hazır örnek defterin özeti önceden çıkarılmıştır, yeniden okunmaz.
+function knownSummary(data: Buffer) {
+  const at = (name: string) =>
+    path.join(process.cwd(), "belgeler", "ornek", name);
+  return digest(data) === digest(readFileSync(at("ornek-defter.pdf")))
+    ? readFileSync(at("basvuru/defter.json"), "utf8")
+    : "";
+}
+// Uyuyan demo servisi, giriş sayfası açılınca uyandırılır.
+let woken = 0;
+function wake() {
+  const url = process.env.STAJ_DEMO_URL?.trim();
+  if (process.env.STAJ_LIVE !== "1" || guest || !url) return;
+  if (Date.now() - woken < 600000) return;
+  woken = Date.now();
+  void fetch(url + "/api", { signal: AbortSignal.timeout(120000) }).catch(
+    () => {},
+  );
+}
 const site = () => ({
   demo,
   guest,
   home: guest ? process.env.STAJ_HOME_URL?.trim() || "" : "",
+  live: process.env.STAJ_LIVE === "1",
+  coded: !demo && !!one("SELECT id FROM users WHERE coded=1"),
   demoUrl: demo ? "" : process.env.STAJ_DEMO_URL?.trim() || "",
 });
 const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
@@ -85,7 +109,7 @@ const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
 const select = "SELECT apps.*,name,no FROM apps JOIN users ON users.id=owner ";
 function user(req: NextRequest) {
   return one(
-    "SELECT users.id,name,no,email,admin,must,verified FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
+    "SELECT users.id,name,no,email,admin,must,verified,tech,coded FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
     req.cookies.get(cookie)?.value || "",
     Date.now(),
   );
@@ -151,6 +175,7 @@ const tick = async () => {
     await freshGuest();
     remind(today());
     await flush();
+    await keep();
   } catch (e) {
     console.error(
       "Hatırlatma çalışmadı:",
@@ -181,6 +206,7 @@ function download(data: Uint8Array, ext: string, name: string) {
 }
 export async function GET(req: NextRequest) {
   await ready;
+  wake();
   const q = req.nextUrl.searchParams;
   if (q.has("document")) {
     const item = catalog.find((d) => String(d.id) === q.get("document"));
@@ -524,7 +550,7 @@ export async function GET(req: NextRequest) {
 function officeView(me: number) {
   return {
     accounts: all(
-      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
+      "SELECT id,name,no,email,admin,verified,tech,coded,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
       me,
     ),
     mailbox: shownBox(),
@@ -663,6 +689,7 @@ export async function POST(req: NextRequest) {
   try {
     after(async () => {
       await flush();
+      await keep();
     });
     const form = await req.formData();
     const get = (k: string) => String(form.get(k) || "").trim();
@@ -676,9 +703,29 @@ export async function POST(req: NextRequest) {
     const email = accounts.address(get("email"));
     const from =
       "ip:" +
-      (req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+      ((process.env.RENDER && req.headers.get("cf-connecting-ip")) ||
+        req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
         "yerel");
     const late = "Çok fazla deneme yapıldı. 15 dakika sonra deneyin.";
+    // Komisyon başkanı, kendisine verilen kodla girer.
+    if (action === "chairLogin") {
+      if (
+        accounts.limited("kod-giris:" + from, 10, false) ||
+        accounts.limited("kod-giris", 200, false)
+      )
+        return fail(late, 429);
+      const chair = demo
+        ? undefined
+        : one("SELECT * FROM users WHERE coded=1 AND admin=1");
+      if (!accounts.matches(chair, cleanCode(get("code")))) {
+        accounts.limited("kod-giris:" + from, 10);
+        accounts.limited("kod-giris", 200);
+        return fail("Kod hatalı.");
+      }
+      return signIn(req, Number(chair!.id));
+    }
+    if (["login", "forgot", "register"].includes(action) && !email)
+      return fail("E-posta adresinizi yazın.");
     if (action === "login") {
       run("DELETE FROM sessions WHERE expires<?", Date.now());
       // Adres başına sınır, çok hesapta aynı parolayı denemeyi de durdurur.
@@ -841,6 +888,8 @@ export async function POST(req: NextRequest) {
       success.cookies.delete(cookie);
       return success;
     }
+    if (action === "password" && u.coded)
+      return fail("Bu hesaba kodla girilir. Kod Ayarlar’dan yenilenir.");
     if (action === "password") {
       if (accounts.limited("parola:" + u.id, 8, false)) return fail(late, 429);
       if (
@@ -1017,6 +1066,23 @@ export async function POST(req: NextRequest) {
         message: "Silme talebiniz komisyona iletildi.",
       });
     }
+    // Yeni kod eskisini geçersiz kılar. Kodu veren kişi başkanlıktan çıkar.
+    if (u.admin === 1 && action === "chairCode" && !demo) {
+      const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+      const code = Array.from(
+        { length: 12 },
+        (_, i) => (i && i % 4 === 0 ? "-" : "") + letters.charAt(randomInt(31)),
+      ).join("");
+      atomic(() => {
+        codedChair(code);
+        if (!u.coded) run("UPDATE users SET tech=1 WHERE id=?", u.id);
+      });
+      return NextResponse.json({ ok: true, code });
+    }
+    if (u.admin === 1 && action === "resume") {
+      run("UPDATE users SET tech=0 WHERE id=?", u.id);
+      return success;
+    }
     if (u.admin === 1 && action === "staffAdd") {
       const password = accounts.temporary();
       const account = {
@@ -1056,9 +1122,16 @@ export async function POST(req: NextRequest) {
           return fail("Adresi, şifreyi ve posta sunucusunu kontrol edin.");
       }
       if (!box) return fail("Önce bir e-posta hesabı bağlayın.");
+      const to = String(
+        u.email ||
+          one("SELECT email FROM preferences WHERE owner=?", u.id)?.email ||
+          "",
+      );
+      if (!to)
+        return fail("Önce Bildirimler bölümüne kendi e-postanızı yazın.");
       try {
         await smtp(box).sendMail({
-          to: String(u.email),
+          to,
           subject: "Staj Merkezi deneme iletisi",
           text: "E-posta gönderimi çalışıyor. Bu ileti Ayarlar sayfasından gönderildi.",
         });
@@ -1079,7 +1152,7 @@ export async function POST(req: NextRequest) {
         ok: true,
         message:
           "Deneme iletisi " +
-          u.email +
+          to +
           " adresine gönderildi. Gelen kutusunu ve istenmeyenleri kontrol edin.",
       });
     }
@@ -1089,6 +1162,8 @@ export async function POST(req: NextRequest) {
     ) {
       const other = one("SELECT * FROM users WHERE id=? AND id!=?", id, u.id);
       if (!other) return fail();
+      if (action === "temporary" && other.coded)
+        return fail("Bu hesabın kodunu “Kodu yenile” düğmesiyle değiştirin.");
       if (action === "temporary") {
         const password = accounts.temporary();
         accounts.setPassword(id, password, 1);
@@ -1393,6 +1468,11 @@ export async function POST(req: NextRequest) {
       if (!f) return fail();
       try {
         const buffer = Buffer.from(f.data as Uint8Array);
+        const done = action === "summarize" ? knownSummary(buffer) : "";
+        if (done) {
+          run("INSERT OR REPLACE INTO books VALUES(?,?)", id, done);
+          return success;
+        }
         const app = one("SELECT start,end FROM apps WHERE id=?", id)!;
         const period = { start: String(app.start), end: String(app.end) };
         const result = await (action === "diary" ? readDiary : summarize)(

@@ -12,10 +12,42 @@ export function mailbox() {
   const box = one("SELECT host,port,user,pass FROM mailbox");
   if (box) return { ...(box as unknown as Box), fixed: false };
   const from = process.env.MAIL_FROM?.trim();
-  return process.env.SMTP_URL?.trim() && from
+  return (process.env.SMTP_URL?.trim() || brevo()) && from
     ? { user: from, host: "", port: 0, pass: "", fixed: true }
     : null;
 }
+// SMTP kapıları kapalı sunucularda ileti Brevo'nun HTTPS arayüzünden gider.
+const brevo = () => process.env.BREVO_API_KEY?.trim();
+async function viaBrevo(from: string, mail: Mail) {
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": brevo()!, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sender: { email: from, name: "Staj Merkezi" },
+      to: [{ email: mail.to }],
+      subject: mail.subject,
+      textContent: mail.text,
+      ...(mail.attachments && {
+        attachment: mail.attachments.map((a) => ({
+          name: a.filename,
+          content: a.content.toString("base64"),
+        })),
+      }),
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok)
+    throw Object.assign(Error("Brevo"), {
+      code: res.status === 401 ? "BREVO_KEY" : "BREVO",
+    });
+  return { accepted: [mail.to] };
+}
+type Mail = {
+  to: string;
+  subject: string;
+  text: string;
+  attachments?: { filename: string; content: Buffer }[];
+};
 export function smtp(box: Box | null = mailbox()) {
   if (!box) throw Error("SMTP");
   const near = /^(127\.0\.0\.1|localhost)$/.test(box.host);
@@ -31,22 +63,23 @@ export function smtp(box: Box | null = mailbox()) {
         socketTimeout: 20000,
         ...wait,
       })
-    : createTransport(process.env.SMTP_URL!);
+    : process.env.SMTP_URL?.trim()
+      ? createTransport(process.env.SMTP_URL)
+      : null;
   return {
-    async sendMail(mail: {
-      to: string;
-      subject: string;
-      text: string;
-      attachments?: { filename: string; content: Buffer }[];
-    }) {
+    async sendMail(mail: Mail): Promise<{ accepted: unknown[] }> {
       // Örnek kayıtların adreslerine gerçek ileti çıkmaz.
       if (/\.test$/i.test(mail.to.trim())) throw Error("Örnek adres");
+      if (!post) return viaBrevo(box.user, mail);
       return post.sendMail({ from: box.user, ...mail });
     },
   };
 }
 export function mailProblem(e: unknown) {
   const code = (e as { code?: string }).code || "";
+  if (code === "BREVO_KEY") return "Brevo anahtarı geçersiz.";
+  if (code === "BREVO")
+    return "Brevo iletiyi kabul etmedi. Gönderen adres Brevo’da doğrulanmış olmalı.";
   if (code === "EAUTH")
     return "Posta sunucusu şifreyi kabul etmedi. Gmail’de normal hesap şifresi değil, 16 haneli uygulama şifresi gerekir.";
   if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET", "ETLS"].includes(code))
@@ -96,6 +129,10 @@ export function outsideText(message: string) {
     [/^Yeni soru · /, "Yeni bir soru soruldu. Asistan yanıtladı."],
     [/^Asistan sorunuzu yanıtladı\./, "Sorunuz cevaplanmıştır."],
     [
+      /^Asistan en yakın bilgiyi buldu\./,
+      "Sorunuz komisyona iletildi. Asistanın bulduğu en yakın bilgi aşağıdadır.",
+    ],
+    [
       / · Staj süreciniz staj komisyonu tarafından tamamlanmıştır\./,
       "Staj süreciniz staj komisyonu tarafından tamamlanmıştır. Danışmanınızın not girişi beklenmektedir.",
     ],
@@ -123,9 +160,7 @@ export function outsideText(message: string) {
 // E-postaya yanıt metni de girer. Soru metni girmez. Kişisel bilgi sezilen yanıt yalnız panelde kalır.
 export function letter(owner: number, message: string) {
   const text = outsideText(message);
-  const answer = /^(?:Asistan sorunuzu yanıtladı|Komisyon |Önceki yanıt )/.test(
-    message,
-  )
+  const answer = /^(?:Asistan |Komisyon |Önceki yanıt )/.test(message)
     ? message.split("” · ").slice(1).join("” · ")
     : "";
   const home = process.env.STAJ_HOME_URL?.trim();
@@ -133,7 +168,9 @@ export function letter(owner: number, message: string) {
     subject: /soru/i.test(text)
       ? /^Yeni soru|^Yanıt bekleyen/.test(message)
         ? "Staj Merkezi · Yeni soru"
-        : "Staj Merkezi · Sorunuz yanıtlandı"
+        : /iletildi/.test(text)
+          ? "Staj Merkezi · Sorunuz iletildi"
+          : "Staj Merkezi · Sorunuz yanıtlandı"
       : "Staj Merkezi",
     text:
       text +

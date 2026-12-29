@@ -1,0 +1,50 @@
+# Render → New → Blueprint ile iki ücretsiz servis açar.
+# baunstaj gerçek alandır, baunstaj-demo ayrı bellekte ve ayrı kayıtlarla çalışır.
+services:
+  - type: web
+    name: baunstaj
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 MALLOC_MMAP_THRESHOLD_=131072 node --max-old-space-size=160 --max-semi-space-size=4 scripts/canli.mjs
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: STAJ_SAMPLES
+        value: "1"
+      - key: STAJ_DEMO_URL
+        value: https://baunstaj-demo.onrender.com
+      - key: STAJ_KEY
+        generateValue: true
+      # Kullanılmayacak değere "yok" yazılır.
+      - key: STAJ_CHAIR_CODE
+        sync: false
+      - key: STAJ_CHAIR_EMAIL
+        sync: false
+      - key: VAULT_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+  - type: web
+    name: baunstaj-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 MALLOC_MMAP_THRESHOLD_=131072 node --max-old-space-size=160 --max-semi-space-size=4 scripts/canli.mjs
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: STAJ_GUEST
+        value: "1"
+      - key: STAJ_HOME_URL
+        value: https://baunstaj.onrender.com

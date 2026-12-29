@@ -190,6 +190,8 @@ async function plainServer() {
 
   for (const a of [
     "staffAdd",
+    "chairCode",
+    "resume",
     "mailbox",
     "mailTest",
     "mailOff",
@@ -267,6 +269,8 @@ async function plainServer() {
   assert.equal(seen.accounts, undefined);
   for (const a of [
     "staffAdd",
+    "chairCode",
+    "resume",
     "mailbox",
     "mailTest",
     "mailOff",
@@ -445,6 +449,21 @@ async function mailServer() {
   await until(toStudent);
   await new Promise((r) => setTimeout(r, 500));
   assert.doesNotMatch(posted, toChair);
+  // Kod oluşunca başkanlık kodlu hesaba geçer, bildirim yalnız ona gider.
+  await post(me, chair, "pref", { channel: "EMAIL", email: chairman.email });
+  const { code: given } = await post(me, chair, "chairCode");
+  assert.equal((await state(me, chair)).user.tech, 1);
+  const next = (await post(me, "", "chairLogin", { code: given })).cookie;
+  await post(me, next, "pref", {
+    channel: "EMAIL",
+    email: "yeni@okul.example",
+  });
+  posted = "";
+  await post(me, reader, "ask", { note: "Sicil fişini sisteme kim yükler?" });
+  await until(/^To: yeni@okul\.example/im);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.doesNotMatch(posted, toChair);
+  assert.ok((await state(me, next)).questions.length >= 3);
   await post(me, chair, "mailOff");
   assert.equal((await state(me, chair)).mailbox.fixed, true);
   await halt(me);

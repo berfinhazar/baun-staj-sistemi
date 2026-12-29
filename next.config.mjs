@@ -24,6 +24,8 @@ export default {
           key: "Strict-Transport-Security",
           value: "max-age=31536000",
         },
+        // Ders projesi arama motorlarında görünmez.
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Referrer-Policy", value: "no-referrer" },
         {
           key: "Permissions-Policy",
@@ -42,6 +44,7 @@ export default {
     "nodemailer",
     "tesseract.js",
     "web-push",
+    "pg",
   ],
   experimental: { proxyClientMaxBodySize: "32mb" },
 };

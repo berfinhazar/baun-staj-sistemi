@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { readdirSync, readFileSync } from "node:fs";
 import { harmless } from "../lib/guard";
-import { letter, outsideText } from "../lib/services";
+import { letter, outsideText, smtp } from "../lib/services";
 import { stages } from "../lib/shared";
 const wrap = (dict: string, body: Buffer) =>
   Buffer.concat([
@@ -59,4 +59,25 @@ test("e-postaya yanıt girer, soru ve kişisel bilgi girmez", () => {
   const office = letter(0, "Yeni soru · Annem hasta");
   assert.equal(office.subject, "Staj Merkezi · Yeni soru");
   assert.doesNotMatch(office.text, /Annem/);
+});
+test("Brevo yalnız HTTPS ile çağrılır, örnek adrese ileti çıkmaz", async () => {
+  process.env.BREVO_API_KEY = "deneme";
+  const real = globalThis.fetch;
+  let sent: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    sent.push({ url: String(url), body: String(init.body) });
+    return new Response("{}", { status: 201 });
+  }) as typeof fetch;
+  try {
+    const post = smtp({ user: "a@okul.example", host: "", port: 0, pass: "" });
+    const mail = { subject: "Konu", text: "Metin" };
+    await post.sendMail({ to: "b@okul.example", ...mail });
+    await assert.rejects(post.sendMail({ to: "b@example.test", ...mail }));
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.BREVO_API_KEY;
+  }
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].url, /^https:\/\/api\.brevo\.com\//);
+  assert.equal(JSON.parse(sent[0].body).sender.email, "a@okul.example");
 });

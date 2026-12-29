@@ -41,3 +41,12 @@ Sunucuyu durdurun, `npm run backup` ile yedek alın, ardından `node scripts/tas
 5. Ayarlar’dan örnek kayıtları silin ve büro adresini girin.
 6. Demo alanını da yayımlayacaksanız ona ayrı bir alan adı verin, `STAJ_DEMO_URL` ve `STAJ_HOME_URL` değerlerini girin. Yayımlamayacaksanız `STAJ_DEMO_SITE=0` yazın.
 7. Aydınlatma metnini üniversitenin hukuk veya KVKK birimine onaylatın.
+
+## Yayına alma (Render, ücretsiz)
+
+1. `https://render.com/deploy?repo=https://github.com/berfinhazar/baun-staj-sistemi/tree/<dal>` adresi `render.yaml` dosyasını açar.
+2. İstenen değerler: `STAJ_CHAIR_CODE` (en az 12 harf veya rakam), `STAJ_CHAIR_EMAIL`, `VAULT_URL` (Neon Postgres bağlantısı), `BREVO_API_KEY`, `MAIL_FROM` (Brevo’da doğrulanmış gönderen), `OPENAI_API_KEY`. Kullanılmayacak değere `yok` yazılır.
+3. `VAULT_URL` yoksa site her uyanışta örnek kayıtlarla baştan başlar. Kod yine çalışır.
+4. `STAJ_KEY` Render’da üretilir. Değişirse Postgres’teki kopya açılamaz.
+
+Kopya Postgres’e şifreli gider, anahtar gönderilmez. Site 15 dakika boş kalınca uyur, ilk açılış bir dakika sürebilir. Yayındaki sitede yalnız kurgu kayıt kullanın.

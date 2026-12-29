@@ -211,6 +211,11 @@ export function statusAnswer(rows: Status[]) {
 // Yönerge ve el kitabından, denetim kurallarının kapsamadığı konular.
 const facts: [RegExp, string, string][] = [
   [
+    /(?=.*(?:15 temmuz|30 agustos|29 ekim|bayram|resmi tatil))(?=.*(?:fazla|ekstra|uza|ekle|telafi|eksil|eksik|bir gun daha|kac gun))/,
+    "Hayır, fazladan staj yapmazsınız. Resmî tatil iş günü sayılmaz, toplam yine 20 iş günüdür. Hafta içine gelen her tatil günü için bitiş tarihi bir iş günü ileri kayar. Örneğin 15 Temmuz stajınızın arasındaysa o gün çalışmazsınız ve staj bir iş günü geç biter. EK-1’e bu bitiş tarihini yazın, staj planlayıcı tarihi hesaplar.",
+    "EK-1 md. 26, Yönerge md. 5/a",
+  ],
+  [
     /pazartesi/,
     "Olağanüstü bir durum yoksa staj pazartesi günü başlamalıdır.",
     "Staj el kitabı",
