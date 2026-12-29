@@ -8,7 +8,7 @@ const { ready, one, run } = await import("../lib/db");
 const { readEk3, checkEk3, readSheet, officeSheet } =
   await import("../lib/ek3");
 const { inspect } = await import("../lib/vision");
-const { advice } = await import("../lib/rules");
+const { advice, bookDue, bookNote } = await import("../lib/rules");
 const { similar } = await import("../lib/similar");
 const { dateAnswer, factAnswer, asksStatus } = await import("../lib/assistant");
 const { trustedEndpoint } = await import("../lib/push");
@@ -105,4 +105,12 @@ test("Bildirim yalnız tarayıcı üreticilerinin sunucularına gider", () => {
     "https://fcm.googleapis.com:8443/x",
   ])
     assert.ok(!trustedEndpoint(u), u);
+});
+test("Defter son günü yönerge ve bölüm ilanına göre hesaplanır", () => {
+  assert.equal(bookDue("2025-08-01"), "2025-10-21");
+  assert.equal(bookDue("2026-08-28"), "2026-10-30");
+  assert.equal(bookDue("2027-08-02"), "");
+  assert.match(bookNote("2026-08-28", "2026-10-30"), /30\.10\.2026\.$/);
+  assert.match(bookNote("2026-08-28", "2026-10-31"), /komisyon karar/);
+  assert.equal(advice("2027-08-23", "2027-09-17").length, 1);
 });

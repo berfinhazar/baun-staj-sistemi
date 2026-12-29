@@ -1,14 +1,16 @@
-# Hocaya sorulacak kural farkları
+# Kural farkları ve kararlar
 
-Denetim kuralları, staj yönergesi ve el kitabı bazı konularda farklı bilgi veriyor. Uygulama şimdilik EK-1 denetim kurallarını uygular.
+Denetim kuralları, staj yönergesi ve el kitabı bazı konularda farklı bilgi veriyor. Uygulamadaki kararlar aşağıdadır. Kaynaklar 29 Aralık 2026’da kontrol edildi.
 
-| Konu | Denetim kuralları ve EK-1 | Diğer kaynak | Uygulamadaki durum |
-|---|---|---|---|
-| Belge yükleme süresi | Başlangıçtan en az 20 gün önce (md. 21) | Yönergede 10 gün, el kitabında 15–30 gün | 20 gün |
-| Staj uzunluğu | Tam 20 iş günü (md. 26) | El kitabı bir gün fazlasını sorun saymıyor | Tam 20 gün, fazlası yanlış |
-| Başlangıç günü | Kural yok | El kitabı pazartesi istiyor | Yalnız uyarı |
-| Yaz okulu | Kural yok | Yönerge aynı tarihlerde staja izin vermiyor | Yalnız uyarı |
-| Defter teslimi | Kural yok | El kitabında iki ay, yönergede sonraki dönemin ilk 30 günü | Otomatik ret yok |
-| 2027 güz açılışı | Tarih verilmemiş | Akademik takvimde henüz yok | Madde 26 belirsiz, komisyona gider |
+| Konu | Karar | Dayanak |
+|---|---|---|
+| Belge yükleme süresi | Başlangıçtan en az 20 gün önce | EK-1 md. 21. Yönergedeki 10 ve el kitabındaki 15–30 gün uygulanmaz. |
+| Başlangıç günü | Pazartesi. Başka gün seçilirse öğrenciye ve komisyona uyarı çıkar, başvuru dönmez. | El kitabı “olağanüstü bir durum yoksa zorunda” diyor. İstisnaya komisyon karar verir. |
+| Yaz okulu | Çakışma yaz okulundan ders alan öğrenciye yasak. Sınav günleri de sayılır. Uygulama ders kaydını bilmediği için uyarır. | Yönerge md. 6 |
+| Defter teslimi | Stajı izleyen yarıyılın ilk 30 günü. Bölüm ayrı tarih ilan ederse o geçerli. | Yönerge md. 7/d. [Bölüm sayfası](https://ceng.balikesir.edu.tr/staj) 2026 yazı için 30.10.2026 ilan etti. |
+| 2027 güz açılışı | Bekleniyor. 2027 stajlarında md. 26 komisyona kalır. | 2027–2028 takvimi [Öğrenci İşleri](https://oidb.balikesir.edu.tr/akademik-takvim) sayfasında yok. |
+| 21 iş günü | Karar bekliyor. Şimdilik tam 20 iş günü istenir. | Md. 26 tam 20 istiyor, el kitabı bir gün fazlasını kabul ediyor. |
 
-Karar verildiğinde değerler `lib/rules.ts` ve `lib/assistant.ts` dosyalarında güncellenir.
+Geciken defter sistemden otomatik dönmez. Uygulama gecikmeyi gösterir, kararı komisyon verir. Yönerge geciken dosyanın kabul edilmeyeceğini yazar.
+
+2027–2028 takvimi yayımlandığında planlayıcı değişikliği bildirir. Güz başlangıcından bir önceki gün `lib/rules.ts` içindeki `windows` tablosuna yazılır.

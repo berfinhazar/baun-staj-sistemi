@@ -8,7 +8,7 @@ import {
   type View,
   type RecordRow,
 } from "../lib/shared";
-import { advice, calendar, windowCheck } from "../lib/rules";
+import { advice, bookNote, calendar, windowCheck } from "../lib/rules";
 import { catalog, documentURL } from "../lib/catalog";
 import { windows } from "../lib/rules";
 import { Conversation, Documents } from "./Conversation";
@@ -285,7 +285,10 @@ export default function Page() {
           </div>
           {["active", "redo"].includes(s) &&
             (r.end < v.today ? (
-              file("Defter", r)
+              <>
+                <p className="hint">{bookNote(r.end, v.today)}</p>
+                {file("Defter", r)}
+              </>
             ) : (
               <p>
                 Defter yükleme {date(r.end)} tarihinden sonraki gün açılır.

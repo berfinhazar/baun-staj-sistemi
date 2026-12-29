@@ -149,7 +149,7 @@ const phases: [string, Step[]][] = [
       [
         NotebookPen,
         "Defteri yükle",
-        "Sayfaları işyerine onaylat, tek PDF olarak tara ve yükle.",
+        "İşyerine onaylat, tek PDF olarak tara. Güz yarıyılının ilk 30 günü içinde yükle.",
         "Öğrenci",
       ],
       [
@@ -251,10 +251,10 @@ export function KeyDates({ today }: { today: string }) {
     ["Bu başlangıç için son yükleme", show(deadline)],
     ...(school
       ? [
-          ["Yaz okulu", show(school[0]) + " – " + show(school[1])] as [
-            string,
-            string,
-          ],
+          [
+            "Yaz okulu ve sınavları",
+            show(school[0]) + " – " + show(school[1]),
+          ] as [string, string],
         ]
       : []),
     [

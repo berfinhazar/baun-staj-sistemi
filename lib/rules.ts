@@ -404,9 +404,10 @@ export function compare(checks: Check[], a: Fields, b: Fields) {
 }
 
 // Karara etki etmeyen, yönerge ve el kitabından gelen hatırlatmalar.
+// Yaz okulu aralıkları sınav günlerini de kapsar (yönerge md. 6).
 export const summerSchool: Record<number, [string, string]> = {
   2026: ["2026-07-27", "2026-09-02"],
-  2027: ["2027-07-19", "2027-08-20"],
+  2027: ["2027-07-19", "2027-08-25"],
 };
 export function advice(start: string, end: string) {
   const notes: string[] = [];
@@ -418,9 +419,30 @@ export function advice(start: string, end: string) {
   const school = summerSchool[+start.slice(0, 4)];
   if (school && end && start <= school[1] && end >= school[0])
     notes.push(
-      "Tarihler yaz okuluyla çakışıyor. Yaz okulundan ders alıyorsan bu tarihlerde staj yapamazsın.",
+      "Tarihler yaz okuluyla çakışıyor. Yaz okulundan ders alan öğrenci bu tarihlerde staj yapamaz.",
     );
   return notes;
+}
+// Bölüm bir yaz için son gün ilan ettiyse o geçerlidir. ceng.balikesir.edu.tr/staj
+const announced: Record<number, string> = { 2026: "2026-10-30" };
+// Yönerge md. 7/d: defter, stajı izleyen yarıyılın ilk 30 günü içinde teslim edilir.
+export function bookDue(end: string) {
+  const year = +end.slice(0, 4),
+    close = windows[year]?.[1];
+  if (announced[year]) return announced[year];
+  // Güz, yaz aralığının ertesi günü başlar. 30. gün bu günden 29 gün sonradır.
+  return close ? iso(new Date(Date.parse(close) + 30 * 86400000)) : "";
+}
+export function bookNote(end: string, day: string) {
+  const due = bookDue(end);
+  if (!due)
+    return "Defter, güz yarıyılının ilk 30 günü içinde teslim edilir. Güz başlangıcı açıklanınca son gün burada görünür.";
+  const shown = due.split("-").reverse().join(".");
+  return day > due
+    ? "Defterin son teslim günü " +
+        shown +
+        " idi. Geciken defterin kabulüne komisyon karar verir."
+    : "Defterin son teslim günü " + shown + ".";
 }
 export const exams: Record<number, { final: string; resit: string }> = {
   2023: { final: "05.06–16.06.2023", resit: "03.07–07.07.2023" },

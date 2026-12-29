@@ -232,8 +232,8 @@ const facts: [RegExp, string, string][] = [
   ],
   [
     /defter.*(?:en gec|son tarih|son gun|kac (?:ay|gun) icinde|teslim suresi)/,
-    "Defteri staj bitiş tarihinden sonraki gün yükleyebilirsiniz. El kitabı en geç iki ay, fakülte yönergesi ise stajı izleyen yarıyılın ilk 30 günü içinde teslim ister. Güvenli olan, hangisi erkense ona uymaktır.",
-    "Staj el kitabı, Staj yönergesi md. 7",
+    "Defteri staj bitiş tarihinden sonraki gün yükleyebilirsiniz. Defter, stajı izleyen yarıyılın ilk 30 günü içinde teslim edilir. Bölüm, 2026 yazındaki stajlar için son günü 30.10.2026 olarak ilan etti. 2027 yazının son günü güz takvimi açıklanınca belli olur.",
+    "Staj yönergesi md. 7, Bölüm staj sayfası",
   ],
   [
     /defter.*(?:kac sayfa|sayfa sayisi|her gun)/,

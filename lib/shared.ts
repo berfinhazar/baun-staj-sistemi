@@ -128,7 +128,7 @@ export const faq = [
   ],
   [
     "Defteri ne zaman yüklerim?",
-    "Staj bitiş tarihinden sonraki gün yükleyebilirsiniz.",
+    "Staj bitiş tarihinden sonraki gün yükleyebilirsiniz. Son gün, stajı izleyen güz yarıyılının 30. günüdür. Bölüm o yaz için ayrı bir tarih ilan ederse o tarih geçerlidir.",
   ],
   [
     "Staj defteri hangi formatta olmalı?",

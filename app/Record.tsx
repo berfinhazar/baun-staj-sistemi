@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { advice, bookNote } from "../lib/rules";
 import { stages, type RecordRow } from "../lib/shared";
 import {
   Audit,
@@ -138,6 +139,11 @@ export function Record({
                 <>
                   <h4>Ön kontrolde öne çıkanlar</h4>
                   <Findings r={r} />
+                  {advice(r.start, r.end).map((n) => (
+                    <p className="hint" key={n}>
+                      {n}
+                    </p>
+                  ))}
                 </>
               )}
               <details>
@@ -169,6 +175,16 @@ export function Record({
               {files.some((f) => f.kind === "Defter") && (
                 <section>
                   <h4>Staj defteri</h4>
+                  <p className="hint">
+                    {bookNote(
+                      r.end,
+                      // İlk teslim esas alınır, düzeltme gecikme sayılmaz.
+                      files
+                        .filter((f) => f.kind === "Defter")
+                        .map((f) => (f.created || "").slice(0, 10))
+                        .sort()[0],
+                    )}
+                  </p>
                   <div className="row">
                     {button("summarize", "Yapay zekâ özeti çıkar")}
                     {button("diary", "Günlük kayıtlarını çıkar", true)}
