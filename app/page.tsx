@@ -326,7 +326,7 @@ export default function Page() {
   if (admin && !member && !filter)
     rows.sort((a, b) => urgency(b) - urgency(a) || b.id - a.id);
   // Örnek büro adresine e-posta çıkmaz.
-  const mails = v.mail && !v.address.endsWith(".test");
+  const mails = v.mail && !!v.address && !v.address.endsWith(".test");
   // Üç toplu iş var: büroya gönderme, stajı onaylama ve danışmana aktarma.
   const batch = (r: RecordRow) =>
     r.incidents?.some((x) => !x.result)
