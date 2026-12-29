@@ -26,11 +26,11 @@ async function push() {
   const client = new Client({
     connectionString: target,
     connectionTimeoutMillis: 20000,
-    statement_timeout: 60000,
   });
   try {
     await client.connect();
     await client.query("BEGIN");
+    await client.query("SET LOCAL statement_timeout=60000");
     // Yeni açılan kopya sırayı alınca eski kopya artık yazamaz.
     const own = await client.query(
       "SELECT 1 FROM staj_vault WHERE id=1 AND turn=$1 FOR UPDATE",
