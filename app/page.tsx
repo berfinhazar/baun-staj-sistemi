@@ -10,7 +10,9 @@ import {
 } from "../lib/shared";
 import { advice, bookNote, calendar, windowCheck } from "../lib/rules";
 import { catalog, documentURL } from "../lib/catalog";
-import { windows } from "../lib/rules";
+import { applyTerms, windows } from "../lib/rules";
+import { Slips } from "./Slips";
+import { Terms } from "./Terms";
 import { Conversation, Documents } from "./Conversation";
 import { Statistics, Inbox, Journey, Dates } from "./Workspace";
 import { localTime } from "./Workspace";
@@ -25,7 +27,8 @@ import {
   Notice,
   Retention,
   SignIn,
-  TeacherEntry,
+  DemoBar,
+  visit,
   type Reply,
 } from "./Account";
 import { Guide, KeyDates } from "./Guide";
@@ -43,6 +46,7 @@ import {
   FileText,
   Table2,
   LogIn,
+  CalendarClock,
 } from "lucide-react";
 const steps = [
   "Başvuru",
@@ -123,10 +127,21 @@ export default function Page() {
   async function refresh() {
     const res = await fetch("/api");
     if (!res.ok) throw Error();
-    set(await res.json());
+    const data: View = await res.json();
+    applyTerms(data.terms || []);
+    set(data);
+    return data;
   }
   useEffect(() => {
-    refresh().catch(() => flash("Verilere ulaşılamadı."));
+    refresh()
+      .then((data) => {
+        // Gerçek sitedeki demo düğmesi buraya seçilen hesapla gelir.
+        const role = { "#hoca": "chair", "#ogrenci": "student" }[location.hash];
+        if (!data.guest || !role) return;
+        history.replaceState(null, "", location.pathname);
+        void visit(send, role);
+      })
+      .catch(() => flash("Verilere ulaşılamadı."));
   }, []);
   useEffect(() => {
     if (!v.user || busy) return;
@@ -200,7 +215,8 @@ export default function Page() {
         !out.verify &&
         [
           "login",
-          "teacherLogin",
+          "visit",
+          "demoReset",
           "register",
           "setup",
           "verify",
@@ -212,6 +228,7 @@ export default function Page() {
       ) {
         if (tab === "Giriş" && afterLogin) {
           const fresh = await fetch("/api").then((r) => r.json());
+          applyTerms(fresh.terms || []);
           set(fresh);
           if (fresh.user?.admin === 0) apply();
           else nav("Panel");
@@ -235,6 +252,34 @@ export default function Page() {
       wait(false);
     }
   }
+  // Aynı işlemi seçilen kayıtlara sırayla uygular. Olmayanı adıyla bildirir.
+  async function each(action: string) {
+    if (busy) return;
+    wait(true);
+    flash("");
+    const failed: string[] = [];
+    for (const id of ids) {
+      const f = new FormData();
+      f.set("action", action);
+      f.set("id", String(id));
+      const out = await fetch("/api", {
+        method: "POST",
+        headers: { "x-staj": "1" },
+        body: f,
+      })
+        .then((r) => r.json())
+        .catch(() => ({ error: "Bağlantı kurulamadı." }));
+      if (out.error)
+        failed.push(v.rows.find((r) => r.id === id)?.name + " · " + out.error);
+    }
+    await refresh().catch(() => {});
+    const n = ids.length - failed.length;
+    choose([]);
+    wait(false);
+    flash(
+      n + " kayıt işlendi." + (failed.length ? " " + failed.join(" ") : ""),
+    );
+  }
   function submit(action: string, id = 0) {
     return (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -257,18 +302,52 @@ export default function Page() {
           .toLocaleLowerCase("tr")
           .includes(query.trim().toLocaleLowerCase("tr"))),
   );
+  // Komisyonun işlem yapacağı kayıtlar listenin başında durur.
+  const urgency = (r: RecordRow) =>
+    [
+      "appeal",
+      "objected",
+      "review",
+      "book",
+      "accepted",
+      "finalized",
+      "approved",
+    ]
+      .reverse()
+      .indexOf(r.status);
   const rows = visibleRows.filter(
     (r) => !admin || member || !filter || r.status === filter,
   );
-  const approved = rows
-    .filter((r) => r.status === "approved" && !r.abroad)
-    .map((r) => r.id);
+  if (admin && !member && !filter)
+    rows.sort((a, b) => urgency(b) - urgency(a) || b.id - a.id);
+  // Üç toplu iş var: büroya gönderme, stajı onaylama ve danışmana aktarma.
+  const batch = (r: RecordRow) =>
+    r.incidents?.some((x) => !x.result)
+      ? ""
+      : r.status === "approved" && !r.abroad
+        ? "approved"
+        : r.status === "accepted" && r.received && !r.originalRequest
+          ? "accepted"
+          : r.status === "finalized"
+            ? "finalized"
+            : "";
+  const chosen = v.rows.find((r) => r.id === ids[0]);
+  const job =
+    (chosen && batch(chosen)) ||
+    (["accepted", "finalized"].includes(filter) ? filter : "approved");
+  const batchRows = rows.filter((r) => batch(r) === job).map((r) => r.id);
   const file = (kind: string, r: RecordRow) => (
     <form className="uploadLine" onSubmit={submit(kind, r.id)}>
       {upload(kind)}
       <button>{kind === "Defter" ? "Defteri yükle" : kind + " yükle"}</button>
     </form>
   );
+  const selectAll =
+    job === "accepted"
+      ? "Son onayı bekleyenleri seç"
+      : job === "finalized"
+        ? "Aktarım bekleyenleri seç"
+        : "Onaylıları seç";
   function entry(r: RecordRow) {
     const s = r.status;
     const files = JSON.parse(r.files) as FileRow[];
@@ -332,11 +411,38 @@ export default function Page() {
                 {file("Defter", r)}
               </>
             ) : (
-              <p>
-                Defter yükleme {date(r.end)} tarihinden sonraki gün açılır.
+              <>
                 {!r.abroad &&
-                  "Başlamadan önce e-Devlet’te işe giriş bildirgeni kontrol et."}
-              </p>
+                  (r.insured === 1 ? (
+                    <p className="good">
+                      İşe giriş bildirgeni gördüğünü bildirdin.
+                    </p>
+                  ) : (
+                    <div className="insurance">
+                      <p>
+                        {r.insured === 2
+                          ? "Bildirgenin görünmediği komisyona iletildi. Görünmeden staja başlama."
+                          : "Başlamadan önce e-Devlet’te SGK işe giriş bildirgene bak. Görünmeden staja başlama."}
+                      </p>
+                      <div className="row">
+                        <button onClick={() => send("insured", r.id)}>
+                          Bildirgemi gördüm
+                        </button>
+                        {r.insured !== 2 && (
+                          <button
+                            className="light"
+                            onClick={() => send("uninsured", r.id)}
+                          >
+                            Görünmüyor, komisyona bildir
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                <p>
+                  Defter yükleme {date(r.end)} tarihinden sonraki gün açılır.
+                </p>
+              </>
             ))}
         </div>
         {["rejected", "objected"].includes(s) && r.outcome && (
@@ -397,6 +503,7 @@ export default function Page() {
   }
   return (
     <>
+      {v.guest && <DemoBar v={v} send={send} />}
       <header>
         <a href="#icerik" className="skip">
           İçeriğe geç
@@ -759,6 +866,20 @@ export default function Page() {
                 <button onClick={() => apply()}>+ Yeni başvuru</button>
               )}
             </div>
+            {admin &&
+              v.results?.map((x) => (
+                <p
+                  key={x.due}
+                  className={"deadline" + (x.due < v.today ? " late" : "")}
+                >
+                  <CalendarClock size={18} aria-hidden />
+                  <div>
+                    <b>{x.n} stajın sonucu bekliyor.</b> Son açıklama günü{" "}
+                    {date(x.due)}
+                    {x.due < v.today ? " idi" : ""} (yönerge md. 7/ğ).
+                  </div>
+                </p>
+              ))}
             {admin && !member && (
               <article className="filters">
                 <div className="queue">
@@ -769,6 +890,7 @@ export default function Page() {
                     ["objected", "Sonuç itirazı"],
                     ["approved", "Onaylı"],
                     ["book", "Defter"],
+                    ["accepted", "Son onay"],
                     ["finalized", "Aktarım"],
                     ["done", "Tamamlanan"],
                   ].map(([k, label]) => (
@@ -867,14 +989,14 @@ export default function Page() {
                     {chair && (
                       <input
                         type="checkbox"
-                        aria-label="Onaylıları seç"
-                        title="Onaylıları seç"
-                        disabled={!approved.length}
+                        aria-label={selectAll}
+                        title={selectAll}
+                        disabled={!batchRows.length}
                         checked={
-                          !!approved.length && ids.length === approved.length
+                          !!batchRows.length && ids.length === batchRows.length
                         }
                         onChange={(e) =>
-                          choose(e.target.checked ? approved : [])
+                          choose(e.target.checked ? batchRows : [])
                         }
                       />
                     )}
@@ -897,6 +1019,9 @@ export default function Page() {
                       open={opened === r.id}
                       toggle={() => open(opened === r.id ? 0 : r.id)}
                       selected={ids.includes(r.id)}
+                      selectable={
+                        !!batch(r) && (!ids.length || batch(r) === job)
+                      }
                       select={(on) =>
                         choose(
                           on ? [...ids, r.id] : ids.filter((i) => i !== r.id),
@@ -919,29 +1044,52 @@ export default function Page() {
                       aria-label="Toplu işlem"
                     >
                       <b>{ids.length} öğrenci seçildi</b>
-                      <small>
-                        {v.mail
-                          ? "Alıcı: " + v.address
-                          : v.demo
-                            ? "Demo modunda e-posta gönderilmez."
-                            : "E-posta kapalı. Excel’i büroya kendiniz iletin."}
-                      </small>
-                      <a href={"/api?export=approved&ids=" + ids.join(",")}>
-                        <Download size={16} /> EK-3 Excel’i indir
-                      </a>
-                      <button
-                        onClick={() => {
-                          const f = new FormData();
-                          ids.forEach((i) => f.append("selected", String(i)));
-                          send(v.mail ? "sendOffice" : "simulate", 0, f);
-                        }}
-                      >
-                        {v.mail
-                          ? "Staj bürosuna gönder"
-                          : v.demo
-                            ? "Büroya gönderimi simüle et"
-                            : "Büroya ilettim, kaydet"}
-                      </button>
+                      {job !== "approved" ? (
+                        <>
+                          <small>
+                            {job === "accepted"
+                              ? "Defteri kabul edildi, sicil fişi teslim alındı."
+                              : "Staj onaylandı, danışman tablosu bekliyor."}
+                          </small>
+                          <button
+                            onClick={() =>
+                              each(job === "accepted" ? "finalize" : "transfer")
+                            }
+                          >
+                            {job === "accepted"
+                              ? "Stajları onayla"
+                              : "Danışman tablosuna aktar"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <small>
+                            {v.mail
+                              ? "Alıcı: " + v.address
+                              : v.demo
+                                ? "Demo modunda e-posta gönderilmez."
+                                : "E-posta kapalı. Excel’i büroya kendiniz iletin."}
+                          </small>
+                          <a href={"/api?export=approved&ids=" + ids.join(",")}>
+                            <Download size={16} /> EK-3 Excel’i indir
+                          </a>
+                          <button
+                            onClick={() => {
+                              const f = new FormData();
+                              ids.forEach((i) =>
+                                f.append("selected", String(i)),
+                              );
+                              send(v.mail ? "sendOffice" : "simulate", 0, f);
+                            }}
+                          >
+                            {v.mail
+                              ? "Staj bürosuna gönder"
+                              : v.demo
+                                ? "Büroya gönderimi simüle et"
+                                : "Büroya ilettim, kaydet"}
+                          </button>
+                        </>
+                      )}
                       <button className="light" onClick={() => choose([])}>
                         Vazgeç
                       </button>
@@ -1113,7 +1261,18 @@ export default function Page() {
             </form>
           </article>
         )}
-        {tab === "Arşiv" && admin && !member && <Archive rows={v.rows} />}
+        {tab === "Arşiv" && admin && !member && (
+          <>
+            <div className="dashboardTitle">
+              <h2>Belge arşivi</h2>
+            </div>
+            <Slips
+              rows={v.rows}
+              refresh={async () => void (await refresh().catch(() => {}))}
+            />
+            <Archive rows={v.rows} />
+          </>
+        )}
         {tab === "Bildirimler" && (
           <Inbox
             v={v}
@@ -1133,37 +1292,31 @@ export default function Page() {
             {!v.guest && <ChangePassword must={false} send={send} />}
             {chair && (
               <>
-                {!v.guest && (
-                  <>
-                    <TeacherEntry v={v} send={send} />
-                    <Accounts v={v} send={send} />
-                    <Retention v={v} send={send} submit={submit} />
-                  </>
-                )}
-                {!v.guest && (
-                  <article>
-                    <h3>Staj bürosu</h3>
-                    <p>
-                      Onaylanan başvuruların EK-3 tablosu bu adrese gönderilir.
-                    </p>
-                    <form className="uploadLine" onSubmit={submit("address")}>
-                      <label>
-                        E-posta adresi
-                        <input
-                          type="email"
-                          required
-                          name="address"
-                          defaultValue={
-                            v.address.endsWith(".test") && !v.demo
-                              ? ""
-                              : v.address
-                          }
-                        />
-                      </label>
-                      <button>Kaydet</button>
-                    </form>
-                  </article>
-                )}
+                <Terms submit={submit} />
+                <Accounts v={v} send={send} />
+                <Retention v={v} send={send} submit={submit} />
+                <article>
+                  <h3>Staj bürosu</h3>
+                  <p>
+                    Onaylanan başvuruların EK-3 tablosu bu adrese gönderilir.
+                  </p>
+                  <form className="uploadLine" onSubmit={submit("address")}>
+                    <label>
+                      E-posta adresi
+                      <input
+                        type="email"
+                        required
+                        name="address"
+                        defaultValue={
+                          v.address.endsWith(".test") && !v.demo
+                            ? ""
+                            : v.address
+                        }
+                      />
+                    </label>
+                    <button>Kaydet</button>
+                  </form>
+                </article>
                 <article>
                   <h3>Geçmiş soru arşivi</h3>
                   <p>
@@ -1231,7 +1384,7 @@ export default function Page() {
             initialThread={thread}
             key={v.user.name}
             v={v}
-            refresh={refresh}
+            refresh={async () => void (await refresh())}
           />
         )}
         <footer>
@@ -1239,32 +1392,26 @@ export default function Page() {
           {v.demo && " / Eğitim ortamı. Yalnızca örnek veri kullanın."}
         </footer>
       </main>
-      {(!admin || chair) && !v.user?.must && tab !== "Sorular" && (
+      {!admin && !v.user?.must && tab !== "Sorular" && (
         <>
           <div hidden={!chat}>
             <Conversation
               key={v.user?.name || "guest"}
               v={v}
-              refresh={refresh}
+              refresh={async () => void (await refresh())}
               compact
               close={() => toggle(false)}
             />
           </div>
           <button
-            aria-label={
-              admin ? "Öğrenci yazışmaları" : chat ? "Kapat" : "Staj asistanı"
-            }
-            aria-expanded={admin ? undefined : chat}
+            aria-label={chat ? "Kapat" : "Staj asistanı"}
+            aria-expanded={chat}
             className="bubble"
-            onClick={() => (admin ? nav("Sorular") : toggle(!chat))}
+            onClick={() => toggle(!chat)}
           >
             <MessageCircle size={21} />
             <span className="bubbleText">
-              {admin
-                ? "Öğrenci yazışmaları"
-                : chat
-                  ? "Kapat ×"
-                  : "Staj asistanı"}
+              {chat ? "Kapat ×" : "Staj asistanı"}
             </span>
           </button>
         </>

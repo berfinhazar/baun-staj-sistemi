@@ -72,6 +72,11 @@ export function Notice({ demo, cloud }: { demo?: boolean; cloud?: boolean }) {
     </>
   );
 }
+export function visit(send: Send, role: string) {
+  const f = new FormData();
+  f.set("role", role);
+  return send("visit", 0, f);
+}
 const titles = {
   login: "Giriş yap",
   register: "Öğrenci hesabı aç",
@@ -97,17 +102,27 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
     </button>
   );
   const making = mode === "register" || mode === "setup";
+  if (v.guest)
+    return (
+      <article className="narrow signIn">
+        <h2>Demo hesabı seç</h2>
+        <p>
+          Parola gerekmez. Her iki hesapta da yalnız kurgu kayıtlar bulunur ve
+          değişiklikler gerçek sistemi etkilemez.
+        </p>
+        <div className="demoRoles">
+          <button onClick={() => visit(send, "chair")}>
+            Hoca olarak incele
+          </button>
+          <button className="light" onClick={() => visit(send, "student")}>
+            Öğrenci olarak incele
+          </button>
+        </div>
+      </article>
+    );
   return (
     <article className="narrow signIn">
       <h2>{titles[mode]}</h2>
-      {v.teacher && mode === "login" && (
-        <div className="teacher">
-          <button type="button" onClick={() => send("teacherLogin")}>
-            Hoca girişi
-          </button>
-          <small>Staj hocası parola yazmadan komisyon paneline girer.</small>
-        </div>
-      )}
       {mode === "setup" && (
         <p>
           Komisyon başkanı hesabını açın. Kurulum kodu, uygulamanın çalıştığı
@@ -219,6 +234,23 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
         )}
         {v.setup && mode === "login" && link("setup", "İlk kurulum")}
       </p>
+      {v.demoUrl && mode === "login" && (
+        <section className="demoEntry">
+          <h3>Demo hesabı</h3>
+          <p>
+            Sistemi incelemek için parola gerekmez. Demo, yalnız kurgu
+            kayıtların bulunduğu ayrı bir alandır.
+          </p>
+          <div className="demoRoles">
+            <a className="button" href={v.demoUrl + "/#hoca"}>
+              Hoca olarak incele
+            </a>
+            <a className="button light" href={v.demoUrl + "/#ogrenci"}>
+              Öğrenci olarak incele
+            </a>
+          </div>
+        </section>
+      )}
     </article>
   );
 }
@@ -251,32 +283,36 @@ export function ChangePassword({ must, send }: { must: boolean; send: Send }) {
     </article>
   );
 }
-export function TeacherEntry({ v, send }: { v: View; send: Send }) {
+// Demo alanında her ekranda kalan şerit.
+export function DemoBar({ v, send }: { v: View; send: Send }) {
   return (
-    <article>
-      <h3>Hoca girişi</h3>
+    <div className="demoBar" role="note">
       <p>
-        Açıkken giriş ekranında “Hoca girişi” düğmesi görünür. Hoca parola
-        yazmadan girer, bütün başvuruları ve soruları sizin gibi görür ve karar
-        verir. Hesapları ve silme ayarlarını değiştiremez.
+        <b>Demo hesabı</b> Buradaki kişiler, belgeler ve sorular kurgudur.
+        Gerçek kayıtlardan ayrıdır. Gerçek belge yüklemeyin.
       </p>
-      <p className={v.teacher && v.realStudents ? "warning" : "hint"}>
-        {v.teacher && v.realStudents
-          ? "Dikkat: gerçek öğrenci hesabı var ve hoca girişi açık. Siteyi açan herkes öğrenci belgelerini görebilir. Kapatıp hocaya Hesaplar’dan parolalı hesap açın."
-          : "Düğmeye siteyi açan herkes basabilir. Gerçek öğrenci verisi girmeden veya siteyi internete açmadan önce kapatın."}
-      </p>
-      <button
-        className="light"
-        aria-pressed={!!v.teacher}
-        onClick={() => {
-          const f = new FormData();
-          f.set("on", v.teacher ? "" : "on");
-          void send("teacher", 0, f);
-        }}
-      >
-        {v.teacher ? "Hoca girişini kapat" : "Hoca girişini aç"}
-      </button>
-    </article>
+      <div className="row">
+        {v.user && (
+          <>
+            <button
+              onClick={() => visit(send, v.user?.admin ? "student" : "chair")}
+            >
+              {v.user.admin ? "Öğrenci gözüyle bak" : "Hoca gözüyle bak"}
+            </button>
+            <button
+              onClick={() => {
+                const f = new FormData();
+                f.set("role", v.user?.admin ? "chair" : "student");
+                void send("demoReset", 0, f);
+              }}
+            >
+              Örnekleri sıfırla
+            </button>
+          </>
+        )}
+        {v.home && <a href={v.home}>Gerçek siteye dön</a>}
+      </div>
+    </div>
   );
 }
 export function MyData({ v, send }: { v: View; send: Send }) {
@@ -361,7 +397,7 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
   const act = async (action: string, id: number) =>
     issue(await send(action, id));
   return (
-    <article>
+    <article className="wide">
       <h3>Hesaplar</h3>
       <p>
         Öğrenciler kendi hesabını açar. Komisyon üyelerini buradan eklersiniz.

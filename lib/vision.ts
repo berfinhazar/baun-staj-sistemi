@@ -448,22 +448,22 @@ export async function readDiary(data: Buffer, period?: Period) {
     await pdf.loadingTask.destroy();
   }
 }
+export async function scanSlip(data: Buffer, ext: string) {
+  if (ext !== "pdf") return recognize(data);
+  const pdf = await open(data);
+  try {
+    return await sheet(pdf, 1);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
 export async function slip(
   data: Buffer,
   ext: string,
   app: Period & { no: string },
 ) {
-  if (ext !== "pdf") {
-    const s = await recognize(data);
-    return readSlip(s.runs, app, s.signed);
-  }
-  const pdf = await open(data);
-  try {
-    const s = await sheet(pdf, 1);
-    return readSlip(s.runs, app, s.signed);
-  } finally {
-    await pdf.loadingTask.destroy();
-  }
+  const s = await scanSlip(data, ext);
+  return readSlip(s.runs, app, s.signed);
 }
 // Görsel model varsa özet ondan, yoksa sayfaların kendi metninden çıkar.
 export async function summarize(data: Buffer, period?: Period) {

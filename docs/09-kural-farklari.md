@@ -13,4 +13,4 @@ Denetim kuralları, staj yönergesi ve el kitabı bazı konularda farklı bilgi 
 
 Geciken defter sistemden otomatik dönmez. Uygulama gecikmeyi gösterir, kararı komisyon verir. Yönerge geciken dosyanın kabul edilmeyeceğini yazar.
 
-2027–2028 takvimi yayımlandığında planlayıcı değişikliği bildirir. Güz başlangıcından bir önceki gün `lib/rules.ts` içindeki `windows` tablosuna yazılır.
+2027–2028 takvimi yayımlandığında planlayıcı değişikliği bildirir. Başkan yeni tarihleri Ayarlar → Akademik takvim bölümüne yazar.

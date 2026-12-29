@@ -79,7 +79,9 @@ export function Planner({
         </button>
         <button
           aria-label="Sonraki ay"
-          disabled={month >= "2027-12-01"}
+          disabled={
+            month >= Math.max(...Object.keys(windows).map(Number)) + "-12-01"
+          }
           onClick={() => move(shift(1))}
         >
           <ChevronRight size={18} />

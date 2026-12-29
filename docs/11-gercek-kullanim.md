@@ -6,7 +6,7 @@
 - Dışarıdan kayıt olan herkes öğrencidir. Komisyon yetkisini yalnız başkan verir.
 - Eklenen üyeye bir geçici parola gösterilir. Üye ilk girişte kendi parolasını belirler.
 - `SMTP_URL` ve `MAIL_FROM` tanımlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Tanımlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
-- **Hoca girişi:** Başkan Ayarlar’dan açarsa giriş ekranında parolasız bir düğme çıkar. Hoca bütün başvuruları ve soruları görür, karar verir. Hesapları ve silme ayarlarını yönetemez. Varsayılan kapalıdır.
+- **Demo hesabı:** Giriş sayfasındaki demo düğmeleri gerçek sistemde hesap açmaz. Ayrı süreçteki, ayrı veritabanlı demo alanına götürür. Gerçek komisyon hesaplarına yalnız parolayla girilir.
 - Parola en az 10 karakterdir. Değişince diğer oturumlar kapanır.
 
 ## Şifreleme ve yedek
@@ -37,5 +37,5 @@ Sunucuyu durdurun, `npm run backup` ile yedek alın, ardından `node scripts/tas
 3. SMTP’yi açın. Böylece e-posta adresleri doğrulanır.
 4. `OPENAI_API_KEY` alanını boş bırakın veya kurumdan onay alın. Açıkken öğrencinin sorusu ve o sohbetin kısa bölümü yurt dışındaki OpenAI’ye gider. Adı, firması, numarası veya e-postası geçen soru gönderilmez, ama süzgeç her kişisel bilgiyi yakalayamaz.
 5. Ayarlar’dan örnek kayıtları silin ve büro adresini girin.
-6. Ayarlar’dan **hoca girişini kapatın**. Hocaya Hesaplar’dan parolalı bir başkan hesabı açın.
+6. Demo alanını da yayımlayacaksanız ona ayrı bir alan adı verin, `STAJ_DEMO_URL` ve `STAJ_HOME_URL` değerlerini girin. Yayımlamayacaksanız `STAJ_DEMO_SITE=0` yazın.
 7. Aydınlatma metnini üniversitenin hukuk veya KVKK birimine onaylatın.

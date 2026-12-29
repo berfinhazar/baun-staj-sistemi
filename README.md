@@ -23,7 +23,7 @@ npm run demo
 
 Diğer öğrenciler için 1 yerine 2–15 kullanılır. Kayıtlar ayrı bir `demo.sqlite` dosyasındadır. Bu hesaplar yalnız `npm run demo` ile çalışır.
 
-**Gerçek hesaplarla**
+**Gerçek hesaplarla ve demo alanıyla**
 
 ```sh
 npm ci
@@ -32,6 +32,8 @@ npm start
 ```
 
 Sayfayı ilk açtığınızda terminalde sekiz haneli bir **ilk kurulum kodu** yazar. Giriş yap sayfasında bu kodla komisyon başkanı hesabını açın. Öğrenciler **kayıt ol** bağlantısıyla kendi hesabını açar. Komisyon üyelerini başkan, Ayarlar → Hesaplar bölümünden ekler.
+
+`npm start` yanında ayrı bir **demo alanı** da açar (3101 portu). Giriş sayfasındaki **Hoca olarak incele** ve **Öğrenci olarak incele** düğmeleri parola istemeden oraya götürür. Demo alanı ayrı süreçtir, `demo-alani.sqlite` dosyasını kullanır, gerçek kayıtlara ulaşamaz, dışarıya ileti veya model çağrısı göndermez. Örnekleri 24 saatte bir ya da düğmeyle sıfırlanır. `STAJ_DEMO_SITE=0` ile kapatılır. Kapı değiştirmek için `PORT` verin, demo bir sonraki kapıda açılır.
 
 ## Sunumda izlenecek yol
 
@@ -73,6 +75,7 @@ npm run test:flow
 TEST_MODEL=1 npm run test:flow
 node test/accounts.mjs
 node --import tsx test/outcome.mjs
+node test/demo.mjs
 ```
 
 Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bildirimleri kapatır. Görsel denetim testi için Ollama açık olmalıdır. Chrome kuruluysa çalışan yerel uygulamaya karşı `node test/ui.mjs` ile ekranları yenileyebilirsiniz.
@@ -85,7 +88,7 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 
 ## Sınırlar
 
-Eğitim örnekleri ve hazır kararlar sunum içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Tarih aralığı yalnız sağlanan takvim yıllarıyla sınırlıdır. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
+Eğitim örnekleri ve hazır kararlar sunum içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
 
 Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Gerçek belge, el yazısı, Ollama, gerçek SMTP ve telefon bildirimi teslimi denenmedi. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
 

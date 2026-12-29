@@ -1,3 +1,4 @@
+import type { Term } from "./rules";
 export const stages = {
   error: "Ön kontrolde eksik",
   review: "Komisyon incelemesinde",
@@ -47,6 +48,13 @@ export type RecordRow = {
   end: string;
   paid: number;
   abroad: number;
+  insured?: number;
+  incidents?: {
+    id: number;
+    at: string;
+    reason: string;
+    result: string | null;
+  }[];
   verified?: number;
   slip?: string;
   inspections?: {
@@ -124,9 +132,11 @@ export type View = {
     created: string;
     apps: number;
   }[];
-  teacher?: boolean;
   guest?: boolean;
-  realStudents?: number;
+  terms?: Term[];
+  results?: { due: string; n: number }[];
+  home?: string;
+  demoUrl?: string;
   samples?: number;
   retain?: number;
   expired?: {

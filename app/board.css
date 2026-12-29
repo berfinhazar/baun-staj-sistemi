@@ -624,13 +624,274 @@ label > input[type="checkbox"] {
 .uploadLine + input[type="search"] {
   margin-top: 12px;
 }
-.teacher {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
+
+/* Demo alanı */
+.demoBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px max(24px, calc((100vw - 1180px) / 2));
+  background: #fff3d6;
+  color: #4d3300;
+  border-bottom: 1px solid #e6c777;
 }
-.teacher small {
+.demoBar p {
+  margin: 0;
+  max-width: 70ch;
+}
+.demoBar b {
+  margin-right: 6px;
+}
+.demoBar button,
+.demoBar a {
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  color: #4d3300;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demoBar button:hover,
+.demoBar a:hover {
+  color: #000;
+}
+.demoEntry {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.demoEntry h3 {
+  margin: 0 0 6px;
+}
+.demoRoles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.demoRoles > * {
   text-align: center;
+}
+a.button {
+  display: block;
+  padding: 13px 16px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.button.light {
+  background: #e4f3f2;
+  color: var(--navy);
+}
+a.button:hover {
+  filter: brightness(1.12);
+}
+
+/* Toplu fiş, takvim ve son günler */
+.termGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 20px;
+  margin: 8px 0;
+}
+.slipList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.slipList li {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: center;
+  padding: 10px 0 10px 14px;
+  border-top: 1px solid var(--line);
+  box-shadow: inset 3px 0 #b9c9d1;
+}
+.slipList li[data-state="ok"] {
+  box-shadow: inset 3px 0 #1c7a4a;
+}
+.slipList li[data-state="look"] {
+  box-shadow: inset 3px 0 #b86e00;
+}
+.slips h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.deadline {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #e8f1f6;
+}
+.deadline.late {
+  background: #fdecea;
+  color: #7c1d12;
+}
+.insurance {
+  margin: 8px 0;
+}
+p.good {
+  color: #1c6b43;
+}
+@media (max-width: 640px) {
+  .demoRoles,
+  .slipList li {
+    grid-template-columns: 1fr;
+  }
+}
+.demoBar p {
+  color: inherit;
+  font-size: 15px;
+}
+.demoBar button,
+.demoBar a {
+  font-size: 14px;
+  min-height: 0;
+}
+.filters .queue {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+.filters .queue button {
+  padding-inline: 14px;
+}
+
+/* Ayarlar iki sütun, geniş kartlar tam satır */
+.settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  max-width: none;
+}
+.settings > article {
+  max-width: none;
+  margin: 0;
+}
+.settings > .dashboardTitle,
+.settings > .wide {
+  grid-column: 1 / -1;
+}
+
+/* Arşivde stajın belgeleri */
+.docs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px 22px;
+}
+.archive td {
+  vertical-align: top;
+}
+.archive td:first-child {
+  width: 20%;
+}
+.archive td:nth-child(2) {
+  width: 24%;
+}
+
+/* Yazışmalar: solda liste, sağda konuşma */
+.desk {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  min-height: 560px;
+}
+.messenger:has(.desk) {
+  max-width: none;
+}
+.solo,
+.solo .deskMain {
+  display: contents;
+}
+.deskSide {
+  border-right: 1px solid var(--line);
+  padding: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.deskSide > input,
+.deskSide > label {
+  margin: 0 18px;
+  width: auto;
+}
+.threadList {
+  overflow-y: auto;
+  max-height: 620px;
+  border-top: 1px solid var(--line);
+}
+.threadList button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 18px;
+  background: none;
+  color: var(--ink, #14313f);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.threadList button:hover {
+  background: #f1f6f8;
+}
+.threadList button[aria-pressed="true"] {
+  background: #e4f3f2;
+  box-shadow: inset 3px 0 #0b6b67;
+}
+.threadList time {
+  font-size: 12px;
+  font-weight: 400;
+}
+.threadList p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 400;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.threadList .chip {
+  justify-self: start;
+}
+.threadPicker {
+  display: none;
+}
+.deskMain {
+  min-width: 0;
+  padding: 18px;
+}
+@media (max-width: 900px) {
+  .settings,
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deskSide {
+    border-right: 0;
+  }
+  .threadList {
+    max-height: 260px;
+  }
+  .filters .queue {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.settings {
+  grid-auto-flow: dense;
+}
+.deskMain .chatLog {
+  padding-top: 18px;
 }

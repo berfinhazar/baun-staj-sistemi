@@ -5,12 +5,11 @@
   "scripts": {
     "dev": "next dev --webpack -H 127.0.0.1 -p 3100",
     "build": "next build --webpack",
-    "start": "next start -H 127.0.0.1 -p 3100",
+    "start": "node scripts/baslat.mjs",
     "test": "node --import tsx --test test/*.test.ts",
     "test:flow": "node test/flow.mjs",
     "demo": "node scripts/demo.mjs",
-    "backup": "node scripts/yedek.mjs",
-    "hoca": "node --import tsx scripts/hoca.mjs"
+    "backup": "node scripts/yedek.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^6.0.0",

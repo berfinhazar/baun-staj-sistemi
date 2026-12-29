@@ -12,9 +12,25 @@ import Database from "better-sqlite3-multiple-ciphers";
 import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import { samples, simulate } from "./documents";
 import { officeSheet } from "./ek3";
+import { applyTerms, type Term } from "./rules";
 import { stages, type Stage } from "./shared";
 // Örnek hesaplar ve kayıtlar yalnız STAJ_DEMO=1 iken oluşur ve giriş yapabilir.
 export const demo = process.env.STAJ_DEMO?.trim() === "1";
+// Herkese açık demo alanı. Ayrı süreçte, ayrı veritabanıyla çalışır.
+export const guest = demo && process.env.STAJ_GUEST?.trim() === "1";
+// Demo alanı dışarıya ileti, dosya veya ücretli model çağrısı gönderemez.
+if (guest)
+  for (const k of [
+    "OPENAI_API_KEY",
+    "SMTP_URL",
+    "MAIL_FROM",
+    "TELEGRAM_BOT_TOKEN",
+    "ADVISOR_SYNC_DIR",
+    "PUSH_CONTACT",
+    "STAJ_KEY",
+    "STAJ_KEY_FILE",
+  ])
+    delete process.env[k];
 const source =
   process.env.NEXT_PHASE === "phase-production-build"
     ? ":memory:"
@@ -124,6 +140,9 @@ END;
 CREATE TABLE IF NOT EXISTS slips(app INTEGER PRIMARY KEY,summary TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(app INTEGER PRIMARY KEY,days INTEGER,reason TEXT,at TEXT,objection TEXT,objected TEXT,answer TEXT);
 CREATE TABLE IF NOT EXISTS inspections(id INTEGER PRIMARY KEY,app INTEGER,day TEXT,inspector TEXT,positive INTEGER,note TEXT,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER);
+CREATE TABLE IF NOT EXISTS terms(year INTEGER PRIMARY KEY,open TEXT,fall TEXT,school0 TEXT,school1 TEXT,feast0 TEXT,feast1 TEXT,book TEXT,exam TEXT);
+CREATE TABLE IF NOT EXISTS reminders(app INTEGER,kind TEXT,at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(app,kind));
+CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,reason TEXT,result TEXT);
 CREATE TABLE IF NOT EXISTS codes(uid INTEGER,kind TEXT,hash BLOB,until INTEGER,tries INTEGER DEFAULT 0,PRIMARY KEY(uid,kind));
 CREATE TABLE IF NOT EXISTS setup(id INTEGER PRIMARY KEY,code TEXT);
 CREATE TABLE IF NOT EXISTS erasures(owner INTEGER PRIMARY KEY,at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -145,11 +164,15 @@ atomic(() => {
     created: "TEXT",
     informed: "TEXT",
   });
-  extend("apps", { abroad: "INTEGER DEFAULT 0" });
+  extend("apps", {
+    abroad: "INTEGER DEFAULT 0",
+    // 1 işe giriş bildirgesi göründü, 2 görünmüyor.
+    insured: "INTEGER DEFAULT 0",
+  });
   extend("events", { who: "INTEGER" });
   extend("settings", {
     retain: "INTEGER DEFAULT 5",
-    teacher: "INTEGER DEFAULT 0",
+    refreshed: "INTEGER DEFAULT 0",
   });
   const noteFields = new Set(
     all("PRAGMA table_info(notes)").map((x) => x.name),
@@ -192,6 +215,28 @@ atomic(() => {
  CREATE INDEX IF NOT EXISTS questions_by_owner ON questions(owner,thread,id);
  UPDATE questions SET thread='archive-'||owner,original=answer,status=CASE WHEN verified=1 THEN 'confirmed' WHEN answer='' THEN 'pending' ELSE 'open' END WHERE thread='';`);
 });
+export const terms = () =>
+  all("SELECT * FROM terms ORDER BY year") as unknown as Term[];
+applyTerms(terms());
+// Demo alanı gerçek hesap bulunan bir veritabanıyla asla açılmaz.
+if (
+  guest &&
+  one("SELECT id FROM users WHERE email NOT LIKE '%@example.test' LIMIT 1")
+)
+  throw Error("Demo alanı gerçek hesap içeren bir veritabanıyla açılamaz.");
+// 006a5c9 sürümündeki parolasız gerçek hoca hesabı kaldırıldı.
+atomic(() => {
+  const old = one("SELECT id FROM users WHERE email='hoca@staj.yerel'")?.id;
+  if (!old) return;
+  run("DELETE FROM sessions WHERE uid=?", old);
+  run(
+    "DELETE FROM outbox WHERE note IN (SELECT id FROM notes WHERE owner=?)",
+    old,
+  );
+  for (const t of ["notes", "preferences", "devices"])
+    run("DELETE FROM " + t + " WHERE owner=?", old);
+  run("DELETE FROM users WHERE id=?", old);
+});
 export function advance(id: number, status: Stage, note = "", who = 0) {
   run("UPDATE apps SET status=? WHERE id=?", status, id);
   const message =
@@ -222,7 +267,7 @@ export function setupCode() {
   if (
     demo ||
     one(
-      "SELECT id FROM users WHERE admin=1 AND email NOT LIKE '%@example.test' AND email NOT LIKE '%@staj.yerel'",
+      "SELECT id FROM users WHERE admin=1 AND email NOT LIKE '%@example.test'",
     )
   )
     return "";
@@ -240,6 +285,109 @@ function syntheticId(i: number) {
   d.push((((odd * 7 - even) % 10) + 10) % 10);
   return d.join("") + (d.reduce((a, b) => a + b, 0) % 10);
 }
+// Demo alanında komisyonun her aşamayı görebileceği örnekler.
+const showcase = async () => {
+  const files = await samples;
+  const add = (app: number, kind: string, i: number) =>
+    run(
+      "INSERT INTO files(app,kind,ext,data) VALUES(?,?,'pdf',?)",
+      app,
+      kind,
+      files[i],
+    );
+  const grades = (values: string) =>
+    JSON.stringify({
+      source: "Örnek kayıt · Notlar kurgudur.",
+      flags: [],
+      grades: [
+        "Devam durumu",
+        "Sorumluluk duygusu",
+        "İşi vaktinde ve tam yapma",
+        "Grup çalışmasına yatkınlık",
+        "Kendisini geliştirme isteği",
+      ].map((name, i) => ({
+        name,
+        value: values[i],
+        label: { A: "Pekiyi", B: "İyi", C: "Orta" }[values[i]],
+      })),
+    });
+  atomic(() => {
+    for (const i of [2, 3, 4, 5, 6, 7, 8]) {
+      advance(i, "sent");
+      if (i === 2) continue;
+      add(i, "Onay", 0);
+      advance(i, "active");
+      if (i === 3) continue;
+      add(i, "Defter", 10);
+      advance(i, "book");
+      if (i <= 4) continue;
+      if (i === 5) {
+        advance(
+          i,
+          "redo",
+          "Düzeltilecek sayfalar (1) · Yapılan işi daha ayrıntılı yazın.",
+        );
+        continue;
+      }
+      run("UPDATE apps SET received=1 WHERE id=?", i);
+      add(i, "Sicil", 11);
+      run("INSERT INTO slips VALUES(?,?)", i, grades("ABABA"));
+      advance(i, "accepted");
+      if (i === 6) continue;
+      advance(i, "finalized");
+      if (i === 8) advance(i, "done");
+    }
+    const report = JSON.stringify(simulate(1));
+    add(13, "Form", 1);
+    run("UPDATE apps SET report=? WHERE id=13", report);
+    advance(13, "error", "Öğrenci imzası bulunamadı.");
+    advance(13, "appeal", "İmzam formda var, açık renk kalemle atmıştım.");
+    const ask = (
+      owner: number,
+      question: string,
+      answer: string,
+      status: string,
+    ) =>
+      run(
+        "INSERT INTO questions(owner,question,answer,original,verified,thread,created,status,shared) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP,?,?)",
+        owner,
+        question,
+        answer,
+        answer,
+        Number(status === "confirmed"),
+        "ornek-" + owner,
+        status,
+        Number(status === "confirmed"),
+      );
+    ask(
+      3,
+      "Cumartesi günleri staj sayılır mı?",
+      "Formda E veya Evet ise tatil olmayan cumartesiler sayılır. · EK-1 md. 13, 26",
+      "confirmed",
+    );
+    ask(
+      4,
+      "Ek-2 ne zaman gerekir?",
+      "Ücret alacaksanız EK-2 belgesini de doldurun.",
+      "open",
+    );
+    ask(
+      5,
+      "Staj yerimi başladıktan sonra değiştirebilir miyim?",
+      "",
+      "pending",
+    );
+    ask(
+      6,
+      "Staj yerimi staja başladıktan sonra değiştirebilir miyim?",
+      "",
+      "pending",
+    );
+    tellOffice("Yanıt bekleyen soru · Asya Ateş", "ornek-5");
+    tellOffice("Ön kontrole itiraz · Nil Göl");
+    tellOffice("Defter yüklendi · Asya Ateş");
+  });
+};
 const seed = async () => {
   const files = await samples;
   atomic(() => {
@@ -336,8 +484,30 @@ const seed = async () => {
     });
   });
 };
+// Demo alanındaki her şeyi siler ve örnekleri baştan kurar.
+export async function resetGuest() {
+  if (!guest) throw Error();
+  atomic(() => {
+    for (const t of all(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('settings','vapid') AND name NOT LIKE 'sqlite_%'",
+    ))
+      run("DELETE FROM " + t.name);
+    run(
+      "UPDATE settings SET address='buro@example.test',research=0,retain=5,refreshed=?",
+      Date.now(),
+    );
+  });
+  await seed();
+  await showcase();
+}
+// Ziyaretçinin bıraktığı dosyalar bir günden uzun kalmaz.
+export async function freshGuest() {
+  const at = Number(one("SELECT refreshed FROM settings")?.refreshed);
+  if (guest && Date.now() - at > 86400000) await resetGuest();
+}
 export const ready = (async () => {
-  if (demo) await seed();
+  if (guest) await freshGuest();
+  else if (demo) await seed();
   const code = setupCode();
   if (code && process.env.NEXT_PHASE !== "phase-production-build")
     console.log(

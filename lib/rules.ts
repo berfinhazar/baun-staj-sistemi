@@ -12,6 +12,8 @@ const feasts: Record<number, [string, string]> = {
   2026: ["05-26", "05-30"],
   2027: ["05-15", "05-19"],
 };
+// Güz yarıyıl sonu sınavlarının ilk günü. Staj sonuçlarının son günü bundan çıkar.
+const autumn: Record<number, string> = { 2026: "2027-01-04" };
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const nextDay = (s: string) => iso(new Date(Date.parse(s) + 86400000));
 export function work(s: string, sat: boolean) {
@@ -422,6 +424,79 @@ export function advice(start: string, end: string) {
       "Tarihler yaz okuluyla çakışıyor. Yaz okulundan ders alan öğrenci bu tarihlerde staj yapamaz.",
     );
   return notes;
+}
+// Yönerge md. 7/ğ: sonuçlar, defterin teslim edildiği yarıyılın
+// sınavlarından en geç 15 gün önce açıklanır.
+export function resultsDue(end: string) {
+  const exam = autumn[+end.slice(0, 4)];
+  return exam ? iso(new Date(Date.parse(exam) - 15 * 86400000)) : "";
+}
+// Komisyonun Ayarlar’dan girdiği yıllık takvim, kayıtlı takvimin yerine geçer.
+export type Term = {
+  year: number;
+  open: string;
+  fall: string;
+  school0: string;
+  school1: string;
+  feast0: string;
+  feast1: string;
+  book: string;
+  exam: string;
+};
+export const term = (year: number): Term => ({
+  year,
+  open: windows[year]?.[0] || "",
+  fall: windows[year]?.[1] ? nextDay(windows[year][1]) : "",
+  school0: summerSchool[year]?.[0] || "",
+  school1: summerSchool[year]?.[1] || "",
+  feast0: feasts[year] ? year + "-" + feasts[year][0] : "",
+  feast1: feasts[year] ? year + "-" + feasts[year][1] : "",
+  book: announced[year] || "",
+  exam: autumn[year] || "",
+});
+export function termError(t: Term) {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const own = [t.open, t.fall, t.school0, t.school1, t.feast0, t.feast1];
+  if (!Number.isInteger(t.year) || t.year < 2023 || t.year > 2100)
+    return "Yıl geçersiz.";
+  if (
+    [...own, t.book, t.exam].some(
+      (d) =>
+        d && (!day.test(d) || isNaN(Date.parse(d)) || iso(new Date(d)) !== d),
+    )
+  )
+    return "Tarihlerden biri geçersiz.";
+  if (own.some((d) => d && +d.slice(0, 4) !== t.year))
+    return (
+      "Yaz, bayram ve güz başlangıcı tarihleri " + t.year + " yılında olmalı."
+    );
+  if (!t.open) return "Yaz stajının başlayabileceği ilk günü girin.";
+  if (!t.feast0 || !t.feast1 || t.feast1 < t.feast0)
+    return "Kurban Bayramı’nın ilk ve son gününü sırasıyla girin.";
+  if (!!t.school0 !== !!t.school1 || t.school1 < t.school0)
+    return "Yaz okulunun ilk ve son gününü birlikte ve sırasıyla girin.";
+  if (t.fall && t.fall <= t.open)
+    return "Güz başlangıcı yaz döneminden sonra olmalı.";
+  if ((t.book || t.exam) && !t.fall) return "Önce güz başlangıcını girin.";
+  if ((t.book && t.book < t.fall) || (t.exam && t.exam <= t.fall))
+    return "Defter son günü ve güz sınavları güz başlangıcından sonra olmalı.";
+  return "";
+}
+export function applyTerms(list: Term[]) {
+  for (const t of list) {
+    const y = t.year;
+    windows[y] = [
+      t.open,
+      t.fall ? iso(new Date(Date.parse(t.fall) - 86400000)) : "",
+    ];
+    feasts[y] = [t.feast0.slice(5), t.feast1.slice(5)];
+    if (t.school0) summerSchool[y] = [t.school0, t.school1];
+    else delete summerSchool[y];
+    if (t.book) announced[y] = t.book;
+    else delete announced[y];
+    if (t.exam) autumn[y] = t.exam;
+    else delete autumn[y];
+  }
 }
 // Bölüm bir yaz için son gün ilan ettiyse o geçerlidir. ceng.balikesir.edu.tr/staj
 const announced: Record<number, string> = { 2026: "2026-10-30" };

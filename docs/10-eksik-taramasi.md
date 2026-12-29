@@ -24,6 +24,19 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Yalnız başkan karar veriyordu (md. 7/e) | Üye de karar verir, geçmişte kararı verenin adı görünür |
 | Denetleme kurulu raporu yoktu (md. 7/ç) | Komisyon rapor ekler. Son rapor olumsuzken staj onaylanmaz |
 
+İkinci inceleme, aynı gün:
+
+| Bulgu | Düzeltme |
+|---|---|
+| Masada biriken 50–60 sicil fişi tek tek yükleniyordu | Çok sayfalı tarama tek seferde yüklenir. Numara okunur, fiş doğru öğrenciye eklenir. Okunamayanı komisyon elle seçer |
+| Son onay ve aktarım kayıt kayıt yapılıyordu | Listeden seçilenler birlikte onaylanır ve aktarılır |
+| Yeni akademik takvim kod değişmeden girilemiyordu | Ayarlar → Akademik takvim |
+| Sonuçların son açıklama günü görünmüyordu (md. 7/ğ) | Panelde ve bildirimde. 2026 yazı için 20.12.2026 |
+| Tahrifat ve usulsüzlük kaydı yoktu (md. 7/h) | Komisyon kayıt açar. Kapanana kadar staj onaylanmaz, öğrenci görmez |
+| Öğrenci işe giriş bildirgesini gördüğünü bildiremiyordu | Panelde iki düğme. Görünmüyorsa komisyona bildirim gider |
+| Hatırlatma yoktu | Sigorta kontrolü, defter yükleme ve defterin son günü için birer bildirim |
+| Parolasız hoca girişi gerçek kayıtlara ulaşıyordu | Kaldırıldı, yerine ayrı demo alanı |
+
 ## Kalanlar
 
 | Eksik | Kaynak |
@@ -31,6 +44,8 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Aydınlatma metni ve işleme şartının kurum hukuk birimince onayı | KVKK |
 | Üniversitenin saklama planındaki süre. Bulunamadı, 5 yıl varsayıldı | KVKK |
 | OBS veya üniversite hesabıyla giriş. Numaranın gerçekten o kişiye ait olduğunu komisyon doğrular | Güvenlik |
+| Dönem içi staj (EK-1A, md. 6). Denetim kuralları bu formu kapsam dışı bırakıyor | Yönerge |
+| Yatay ve dikey geçişle gelenlerin eski stajları. Esasları bölüm belirler (md. 7/g) | Yönerge |
 | Başka bölümler. Numara kuralı ve formlar Bilgisayar Mühendisliği’ne özel | Transkript |
 | Gerçek evrak ve el yazısıyla deneme | Transkript |
 

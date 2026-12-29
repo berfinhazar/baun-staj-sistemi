@@ -24,11 +24,12 @@ export function Archive({ rows }: { rows: RecordRow[] }) {
         .toLocaleLowerCase("tr")
         .includes(text),
   );
+  // Her staj tek satırda, belgeleri yeniden eskiye durur.
+  const byApp = new Map<number, typeof list>();
+  for (const f of list) byApp.set(f.r.id, [...(byApp.get(f.r.id) || []), f]);
+  const groups = [...byApp];
   return (
     <>
-      <div className="dashboardTitle">
-        <h2>Belge arşivi</h2>
-      </div>
       <article className="archive">
         <div className="row tools">
           <input
@@ -60,7 +61,9 @@ export function Archive({ rows }: { rows: RecordRow[] }) {
               <option key={y}>{y}</option>
             ))}
           </select>
-          <small role="status">{list.length} belge</small>
+          <small role="status">
+            {groups.length} staj · {list.length} belge
+          </small>
         </div>
         <div
           className="tableWrap"
@@ -73,31 +76,46 @@ export function Archive({ rows }: { rows: RecordRow[] }) {
               <tr>
                 <th>Öğrenci</th>
                 <th>Firma</th>
-                <th>Belge</th>
-                <th>Yüklenme</th>
+                <th>Belgeler</th>
               </tr>
             </thead>
             <tbody>
-              {list.slice(0, limit).map((f) => (
-                <tr key={f.id}>
+              {groups.slice(0, limit).map(([id, docs]) => (
+                <tr key={id}>
                   <td>
-                    {f.r.name}
-                    <small>{f.r.no}</small>
+                    {docs[0].r.name}
+                    <small>{docs[0].r.no}</small>
                   </td>
-                  <td>{f.r.company}</td>
                   <td>
-                    <a target="_blank" href={"/api?file=" + f.id}>
-                      {fileNames[f.kind] || f.kind}
-                    </a>
+                    {docs[0].r.company}
+                    <small>
+                      {docs[0].r.start.split("-").reverse().join(".")} –{" "}
+                      {docs[0].r.end.split("-").reverse().join(".")}
+                    </small>
                   </td>
-                  <td>{f.created ? localTime(f.created) : "—"}</td>
+                  <td>
+                    <ul className="docs">
+                      {docs.map((f, i) => (
+                        <li key={f.id}>
+                          <a target="_blank" href={"/api?file=" + f.id}>
+                            {fileNames[f.kind] || f.kind}
+                          </a>
+                          <small>
+                            {f.created ? localTime(f.created) : "—"}
+                            {docs.findIndex((x) => x.kind === f.kind) < i &&
+                              " · eski sürüm"}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         {!list.length && <p>Bu ölçütlerde belge yok.</p>}
-        {list.length > limit && (
+        {groups.length > limit && (
           <button className="light" onClick={() => more(limit + 60)}>
             Daha fazla göster
           </button>

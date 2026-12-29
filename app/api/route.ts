@@ -13,16 +13,38 @@ import {
   advance,
   ready,
   demo,
+  guest,
+  resetGuest,
+  freshGuest,
   setupCode,
   tellOffice,
+  terms,
 } from "../../lib/db";
 import * as accounts from "../../lib/accounts";
 import * as privacy from "../../lib/privacy";
 import { samples, spreadsheet } from "../../lib/documents";
 import { type RecordRow, type Stage } from "../../lib/shared";
 
-import { inspect, readDiary, slip, summarize } from "../../lib/vision";
-import { appealDue, concerns, ids, compare, parseDate } from "../../lib/rules";
+import {
+  inspect,
+  readDiary,
+  scanSlip,
+  slip,
+  summarize,
+} from "../../lib/vision";
+import { readSlip, slipOwner } from "../../lib/slip";
+import { remind } from "../../lib/reminders";
+import {
+  appealDue,
+  applyTerms,
+  concerns,
+  ids,
+  compare,
+  parseDate,
+  resultsDue,
+  term,
+  termError,
+} from "../../lib/rules";
 import {
   chatReply,
   review,
@@ -37,13 +59,26 @@ import { flush, smtp, telegram } from "../../lib/services";
 import { PDFDocument } from "pdf-lib";
 import { after } from "next/server";
 export const runtime = "nodejs";
+// Aynı bilgisayardaki sunucular birbirinin oturum çerezini kullanmaz.
+const cookie =
+  "staj" +
+  (guest ? "_demo" : "") +
+  (process.env.PORT && process.env.PORT !== "3100"
+    ? "_" + process.env.PORT
+    : "");
+const site = () => ({
+  demo,
+  guest,
+  home: guest ? process.env.STAJ_HOME_URL?.trim() || "" : "",
+  demoUrl: demo ? "" : process.env.STAJ_DEMO_URL?.trim() || "",
+});
 const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
   NextResponse.json({ error: message }, { status });
 const select = "SELECT apps.*,name,no FROM apps JOIN users ON users.id=owner ";
 function user(req: NextRequest) {
   return one(
     "SELECT users.id,name,no,email,admin,must,verified FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
-    req.cookies.get("staj")?.value || "",
+    req.cookies.get(cookie)?.value || "",
     Date.now(),
   );
 }
@@ -55,7 +90,7 @@ function signIn(req: NextRequest, uid: number, body: object = { ok: true }) {
   const token = randomBytes(32).toString("hex");
   run("INSERT INTO sessions VALUES(?,?,?)", token, uid, Date.now() + 28800000);
   const res = NextResponse.json(body);
-  res.cookies.set("staj", token, {
+  res.cookies.set(cookie, token, {
     httpOnly: true,
     sameSite: "strict",
     secure:
@@ -100,6 +135,26 @@ const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
   );
+// Hatırlatmalar saatte bir denetlenir. Site kapalıyken gidenler açılışta gider.
+const timer = globalThis as { stajTimer?: NodeJS.Timeout };
+const tick = async () => {
+  try {
+    await ready;
+    await freshGuest();
+    remind(today());
+    await flush();
+  } catch (e) {
+    console.error(
+      "Hatırlatma çalışmadı:",
+      e instanceof Error ? e.name : "Hata",
+    );
+  }
+};
+if (!timer.stajTimer && process.env.NEXT_PHASE !== "phase-production-build") {
+  timer.stajTimer = setInterval(tick, 3600000);
+  timer.stajTimer.unref();
+  void tick();
+}
 function download(data: Uint8Array, ext: string, name: string) {
   return new Response(new Uint8Array(data), {
     headers: {
@@ -219,9 +274,9 @@ export async function GET(req: NextRequest) {
       ? fail("Oturum açın.", 401)
       : NextResponse.json({
           versions,
-          demo,
+          ...site(),
+          terms: terms(),
           setup: !!setupCode(),
-          teacher: accounts.teacherOpen(),
           chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
           mail: accounts.canMail(),
           today: today(),
@@ -235,7 +290,8 @@ export async function GET(req: NextRequest) {
       ? fail("Önce parolanızı değiştirin.", 403)
       : NextResponse.json({
           versions,
-          demo,
+          ...site(),
+          terms: terms(),
           today: today(),
           user: u,
           rows: [],
@@ -362,6 +418,12 @@ export async function GET(req: NextRequest) {
         outcome && (!u.admin || lead)
           ? { ...outcome, due: appealDue(String(outcome.at).slice(0, 10)) }
           : undefined,
+      incidents: lead
+        ? all(
+            "SELECT id,at,reason,result FROM incidents WHERE app=? ORDER BY id DESC",
+            r.id,
+          )
+        : undefined,
       inspections: lead
         ? all(
             "SELECT id,day,inspector,positive,note FROM inspections WHERE app=? ORDER BY id DESC",
@@ -394,8 +456,20 @@ export async function GET(req: NextRequest) {
       versions,
       chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
       pref,
+      results: lead
+        ? all(
+            "SELECT end FROM apps WHERE status IN ('book','accepted')",
+          ).reduce<{ due: string; n: number }[]>((list, r) => {
+            const due = resultsDue(String(r.end));
+            const same = list.find((x) => x.due === due);
+            if (same) same.n++;
+            else if (due) list.push({ due, n: 1 });
+            return list;
+          }, [])
+        : undefined,
       research: study,
-      demo,
+      ...site(),
+      terms: terms(),
       lead,
       pushKey: pushKey(),
       mail: accounts.canMail(),
@@ -435,13 +509,8 @@ export async function GET(req: NextRequest) {
 // Hesaplar, silme talepleri ve süresi dolan kayıtlar yalnız başkana gider.
 function officeView(me: number) {
   return {
-    teacher: accounts.teacherOpen(),
-    guest: me === accounts.teacherId(),
-    realStudents: one(
-      "SELECT count(*) n FROM users WHERE admin=0 AND email NOT LIKE '%@example.test'",
-    )?.n,
     accounts: all(
-      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? AND email!='hoca@staj.yerel' ORDER BY admin DESC,name",
+      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
       me,
     ),
     samples: demo
@@ -603,10 +672,16 @@ export async function POST(req: NextRequest) {
       }
       return signIn(req, Number(found!.id));
     }
-    if (action === "teacherLogin") {
-      if (!accounts.teacherOpen()) return fail("Hoca girişi kapalı.", 403);
-      return signIn(req, accounts.teacherId());
+    if (action === "visit" || action === "demoReset") {
+      if (!guest) return fail("Demo hesabı yalnız demo alanında açılır.", 403);
+      if (action === "demoReset") {
+        if (!user(req)) return fail("Tekrar giriş yapın.", 401);
+        await resetGuest();
+      } else await freshGuest();
+      return signIn(req, get("role") === "student" ? 2 : 1);
     }
+    if (guest && ["register", "setup", "forgot", "password"].includes(action))
+      return fail("Demo alanında hesap açılmaz ve parola değişmez.", 403);
     if (action === "register" || action === "setup") {
       if (accounts.limited(from, 30)) return fail(late, 429);
       if (!get("informed"))
@@ -716,40 +791,9 @@ export async function POST(req: NextRequest) {
       return success;
     }
     if (action === "logout") {
-      run("DELETE FROM sessions WHERE token=?", req.cookies.get("staj")!.value);
-      success.cookies.delete("staj");
+      run("DELETE FROM sessions WHERE token=?", req.cookies.get(cookie)!.value);
+      success.cookies.delete(cookie);
       return success;
-    }
-    // Parolasız girilen hesap başka hesapları ve silmeyi yönetemez.
-    if (
-      accounts.teacher(u) &&
-      [
-        "password",
-        "staffAdd",
-        "temporary",
-        "verifyUser",
-        "removeUser",
-        "keepUser",
-        "removeSamples",
-        "retain",
-        "destroy",
-        "address",
-        "teacher",
-      ].includes(action)
-    )
-      return fail(
-        "Bu işlem için başkanın kendi hesabıyla giriş yapması gerekir.",
-        403,
-      );
-    if (u.admin === 1 && action === "teacher") {
-      accounts.setTeacher(get("on") === "on", Number(u.id));
-      return NextResponse.json({
-        ok: true,
-        message:
-          get("on") === "on"
-            ? "Hoca girişi açıldı. Giriş ekranında düğmesi görünür."
-            : "Hoca girişi kapatıldı, açık oturumu da sonlandı.",
-      });
     }
     if (action === "password") {
       if (accounts.limited("parola:" + u.id, 8, false)) return fail(late, 429);
@@ -771,7 +815,7 @@ export async function POST(req: NextRequest) {
       run(
         "DELETE FROM sessions WHERE uid=? AND token!=?",
         u.id,
-        req.cookies.get("staj")!.value,
+        req.cookies.get(cookie)!.value,
       );
       return NextResponse.json({
         ok: true,
@@ -823,7 +867,8 @@ export async function POST(req: NextRequest) {
       const email = channel === "EMAIL" ? z.email().parse(get("email")) : "";
       if (
         (channel === "EMAIL" && !process.env.SMTP_URL) ||
-        (channel === "TELEGRAM" && !process.env.TELEGRAM_BOT_TOKEN)
+        (channel === "TELEGRAM" && !process.env.TELEGRAM_BOT_TOKEN) ||
+        (channel === "PUSH" && guest)
       )
         return fail("Bu kanal için sunucu ayarı eksik.");
       if (channel === "PUSH") {
@@ -887,7 +932,7 @@ export async function POST(req: NextRequest) {
       }
       if (!privacy.official(Number(u.id))) {
         privacy.eraseUser(Number(u.id), 0, "Öğrenci kendi hesabını sildi");
-        success.cookies.delete("staj");
+        success.cookies.delete(cookie);
         return success;
       }
       if (
@@ -924,7 +969,7 @@ export async function POST(req: NextRequest) {
       ["temporary", "verifyUser", "removeUser", "keepUser"].includes(action)
     ) {
       const other = one("SELECT * FROM users WHERE id=? AND id!=?", id, u.id);
-      if (!other || accounts.teacher(other)) return fail();
+      if (!other) return fail();
       if (action === "temporary") {
         const password = accounts.temporary();
         accounts.setPassword(id, password, 1);
@@ -1047,7 +1092,7 @@ export async function POST(req: NextRequest) {
             run("INSERT INTO apps(owner) VALUES(?)", u.id).lastInsertRowid,
           );
         run(
-          "UPDATE apps SET company=?,start=?,end=?,paid=?,abroad=?,consent=CURRENT_TIMESTAMP,report=? WHERE id=?",
+          "UPDATE apps SET company=?,start=?,end=?,paid=?,abroad=?,insured=0,consent=CURRENT_TIMESTAMP,report=? WHERE id=?",
           company,
           start,
           end,
@@ -1086,6 +1131,35 @@ export async function POST(req: NextRequest) {
     if (u.admin === 1 && action === "address") {
       run("UPDATE settings SET address=?", z.email().parse(get("address")));
       return success;
+    }
+    if (u.admin === 1 && action === "term") {
+      const t = {
+        ...Object.fromEntries(
+          Object.keys(term(0)).map((k) => [k, get(k).slice(0, 10)]),
+        ),
+        year: Number(get("year")),
+      } as ReturnType<typeof term>;
+      const problem = termError(t);
+      if (problem) return fail(problem);
+      run(
+        "INSERT OR REPLACE INTO terms(year,open,fall,school0,school1,feast0,feast1,book,exam) VALUES(?,?,?,?,?,?,?,?,?)",
+        t.year,
+        t.open,
+        t.fall,
+        t.school0,
+        t.school1,
+        t.feast0,
+        t.feast1,
+        t.book,
+        t.exam,
+      );
+      applyTerms([t]);
+      return NextResponse.json({
+        ok: true,
+        message:
+          t.year +
+          " takvimi kaydedildi. Planlayıcı, ön kontrol ve asistan bunu kullanıyor.",
+      });
     }
     if (u.admin === 1 && action === "research") {
       run("UPDATE settings SET research=?", Number(get("on") === "on"));
@@ -1227,6 +1301,77 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+    // Toplu tarama: fişteki numaraya göre doğru öğrencinin kaydını bulur.
+    if (action === "slipAuto" && decides(u)) {
+      const doc = await readFile(form, "Sicil");
+      const read = await scanSlip(doc.data, doc.ext).catch(() => null);
+      const who = read
+        ? slipOwner(read.runs)
+        : { no: "", dates: [], official: false };
+      const fits = all(
+        select +
+          "WHERE status IN ('active','book','redo','accepted','finalized','done','rejected','objected') AND (? OR no=?)",
+        Number(!!id),
+        who.no || "-",
+      ).filter((r) => !id || r.id === id);
+      const exact = fits.filter(
+        (r) => r.start === who.dates?.[0] && r.end === who.dates?.[1],
+      );
+      const r = exact.length === 1 ? exact[0] : fits.length === 1 ? fits[0] : 0;
+      if (!r)
+        return NextResponse.json({
+          ok: true,
+          unmatched: !who.no
+            ? "Öğrenci numarası okunamadı."
+            : fits.length
+              ? "Bu öğrencinin birden çok stajı var."
+              : who.no + " numarası için uygun bir staj kaydı yok.",
+        });
+      const app = Number(r.id);
+      const result = read
+        ? readSlip(
+            read.runs,
+            { no: String(r.no), start: String(r.start), end: String(r.end) },
+            read.signed,
+          )
+        : {
+            grades: [],
+            flags: ["Fiş otomatik okunamadı, belgeyi açıp inceleyin."],
+            source: "Yerel OCR",
+          };
+      return atomic(() => {
+        if (
+          all("SELECT data FROM files WHERE app=? AND kind='Sicil'", app).some(
+            (f) => doc.data.equals(Buffer.from(f.data as Uint8Array)),
+          )
+        )
+          return NextResponse.json({
+            ok: true,
+            name: r.name,
+            flags: ["Bu tarama daha önce yüklenmişti, tekrar eklenmedi."],
+          });
+        if (!r.received) {
+          run("UPDATE apps SET received=1 WHERE id=?", app);
+          advance(
+            app,
+            r.status as Stage,
+            "Mühürlü sicil zarfı teslim alındı.",
+            Number(u.id),
+          );
+        }
+        save(app, doc);
+        run(
+          "INSERT OR REPLACE INTO slips VALUES(?,?)",
+          app,
+          JSON.stringify(result),
+        );
+        return NextResponse.json({
+          ok: true,
+          name: r.name,
+          flags: result.flags,
+        });
+      });
+    }
     let bookId = 0;
     let corrections = "";
     if (action === "return" && decides(u)) {
@@ -1311,6 +1456,26 @@ export async function POST(req: NextRequest) {
           tellOffice("Defter yüklendi · " + u.name);
           return move("book");
         }
+        // Öğrenci stajdan önce e-Devlet’teki işe giriş bildirgesine bakar.
+        if (
+          ["insured", "uninsured"].includes(action) &&
+          is("active") &&
+          !r.abroad &&
+          String(r.end) >= today()
+        ) {
+          const yes = action === "insured";
+          run("UPDATE apps SET insured=? WHERE id=?", yes ? 1 : 2, id);
+          run(
+            "INSERT INTO events(app,message) VALUES(?,?)",
+            id,
+            yes
+              ? "Öğrenci işe giriş bildirgesini gördü."
+              : "Öğrenci işe giriş bildirgesini göremediğini bildirdi.",
+          );
+          if (!yes && r.insured !== 2)
+            tellOffice("İşe giriş bildirgesi görünmüyor · " + u.name);
+          return success;
+        }
         const o = one("SELECT * FROM outcomes WHERE app=?", id);
         if (action === "object" && note && is("rejected") && o) {
           if (o.objected) return fail("Bu sonuca daha önce itiraz edildi.");
@@ -1360,6 +1525,34 @@ export async function POST(req: NextRequest) {
         if (action === "approve") return move("approved");
         if (action === "reject" && note) return move("revise", note);
       }
+      // Yönerge md. 7/h: tahrifat ve usulsüzlük. Öğrenci bu kaydı görmez.
+      if (action === "incident" && note && !is("error", "revise")) {
+        if (one("SELECT id FROM incidents WHERE app=? AND result IS NULL", id))
+          return fail("Bu kayıt için açık bir usulsüzlük incelemesi var.");
+        run(
+          "INSERT INTO incidents(app,who,reason) VALUES(?,?,?)",
+          id,
+          u.id,
+          note,
+        );
+        return success;
+      }
+      if (action === "incidentClose" && note) {
+        if (
+          !run(
+            "UPDATE incidents SET result=? WHERE app=? AND result IS NULL",
+            note,
+            id,
+          ).changes
+        )
+          return fail();
+        return success;
+      }
+      if (
+        ["finalize", "transfer"].includes(action) &&
+        one("SELECT id FROM incidents WHERE app=? AND result IS NULL", id)
+      )
+        return fail("Açık usulsüzlük incelemesi var. Önce sonucunu yazın.");
       // Yönerge md. 7/ç: denetim raporu yalnız komisyonda görünür.
       if (
         action === "inspect" &&

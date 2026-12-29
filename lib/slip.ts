@@ -28,7 +28,15 @@ export type Slip = {
   grades: { name: string; value: string; label: string }[];
   flags: string[];
   source: string;
+  no?: string;
+  dates?: string[];
+  official?: boolean;
 };
+// Toplu taramada fişin kime ait olduğunu bulmak için.
+export function slipOwner(runs: Run[]) {
+  const s = readSlip(runs, { no: "", start: "", end: "" });
+  return { no: s.no, dates: s.dates, official: s.official };
+}
 export function readSlip(
   runs: Run[],
   app: Period & { no: string },
@@ -84,6 +92,9 @@ export function readSlip(
   return {
     grades,
     flags,
+    no: no.length === 12 ? no : "",
+    dates,
+    official,
     source: "Yerel OCR · Model kullanılmadı. Notları fişten doğrulayın.",
   };
 }
