@@ -147,7 +147,10 @@ atomic(() => {
   });
   extend("apps", { abroad: "INTEGER DEFAULT 0" });
   extend("events", { who: "INTEGER" });
-  extend("settings", { retain: "INTEGER DEFAULT 5" });
+  extend("settings", {
+    retain: "INTEGER DEFAULT 5",
+    teacher: "INTEGER DEFAULT 0",
+  });
   const noteFields = new Set(
     all("PRAGMA table_info(notes)").map((x) => x.name),
   );
@@ -219,7 +222,7 @@ export function setupCode() {
   if (
     demo ||
     one(
-      "SELECT id FROM users WHERE admin=1 AND email NOT LIKE '%@example.test'",
+      "SELECT id FROM users WHERE admin=1 AND email NOT LIKE '%@example.test' AND email NOT LIKE '%@staj.yerel'",
     )
   )
     return "";

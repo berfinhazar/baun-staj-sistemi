@@ -286,6 +286,56 @@ async function plainServer() {
   );
   assert.match(after.destructions[0].what, /kendi hesabını sildi/);
 
+  // Hoca girişi varsayılan kapalı. Açılınca aynı kayıtlar parolasız görülür.
+  await post(me, "", "teacherLogin", {}, false);
+  await post(me, m, "teacher", { on: "on" }, false);
+  await post(me, chair, "teacher", { on: "on" });
+  assert.equal((await state(me)).teacher, true);
+  const h = (await post(me, "", "teacherLogin")).cookie;
+  const mine = await state(me, chair),
+    hers = await state(me, h);
+  assert.equal(hers.user.admin, 1);
+  for (const k of ["rows", "questions"]) assert.deepEqual(hers[k], mine[k]);
+  assert.deepEqual(
+    hers.inbox.map((n) => n.message),
+    mine.inbox.map((n) => n.message),
+  );
+  assert.ok(!mine.accounts.some((a) => a.email.endsWith("staj.yerel")));
+  for (const a of [
+    "teacher",
+    "staffAdd",
+    "temporary",
+    "removeUser",
+    "destroy",
+    "retain",
+    "password",
+    "address",
+  ])
+    await post(
+      me,
+      h,
+      a,
+      {
+        id: mine.user.id,
+        name: mine.user.name,
+        on: "on",
+        years: "3",
+        email: "k@okul.example",
+        address: "k@okul.example",
+      },
+      false,
+    );
+  await post(
+    me,
+    "",
+    "login",
+    { email: "hoca@staj.yerel", password: "Demo-hoca" },
+    false,
+  );
+  await post(me, chair, "teacher", { on: "" });
+  assert.equal((await state(me, h)).user, undefined);
+  await post(me, "", "teacherLogin", {}, false);
+
   // Dosya şifreli, anahtar kaybolursa sessizce yenisi üretilmez.
   const raw = readFileSync(join(dir, "a.sqlite"));
   assert.equal(raw.includes("SQLite format 3"), false);
@@ -297,7 +347,7 @@ async function plainServer() {
   const db = new Database(copy);
   db.pragma("cipher='sqlcipher'");
   db.pragma("key='" + readFileSync(join(dir, "a.sqlite.key"), "utf8") + "'");
-  assert.equal(db.prepare("SELECT count(*) n FROM users").get().n, 2);
+  assert.equal(db.prepare("SELECT count(*) n FROM users").get().n, 3);
   db.close();
   await halt(me);
   renameSync(join(dir, "a.sqlite.key"), join(dir, "sakli"));

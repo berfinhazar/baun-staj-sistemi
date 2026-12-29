@@ -124,6 +124,9 @@ export type View = {
     created: string;
     apps: number;
   }[];
+  teacher?: boolean;
+  guest?: boolean;
+  realStudents?: number;
   samples?: number;
   retain?: number;
   expired?: {

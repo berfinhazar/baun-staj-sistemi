@@ -110,7 +110,7 @@ export type Account = {
 export function invalid(a: Account) {
   if (!/^[\p{L}][\p{L} .'’-]{3,79}$/u.test(a.name) || !/\s/.test(a.name))
     return "Adınızı ve soyadınızı yazın.";
-  if (!valid(a.email) || (!demo && example(a.email)))
+  if (!valid(a.email) || (!demo && example(a.email)) || teacher(a))
     return "Geçerli bir e-posta adresi yazın.";
   if (!a.admin && !/^\d{12}$/.test(a.no))
     return "Öğrenci numarası 12 rakam olmalı.";
@@ -146,6 +146,47 @@ export function create(a: Account, must = 0, verified = 0) {
     );
     setPassword(id, a.password, must);
     return id;
+  });
+}
+// Parolasız hoca girişi. Başkan Ayarlar'dan açar, varsayılan kapalıdır.
+const teacherMail = "hoca@staj.yerel";
+export const teacher = (u: { email?: unknown }) => u.email === teacherMail;
+export const teacherOpen = () =>
+  !!one("SELECT teacher FROM settings")?.teacher &&
+  !!one("SELECT id FROM users WHERE email=?", teacherMail);
+export const teacherId = () =>
+  Number(one("SELECT id FROM users WHERE email=?", teacherMail)?.id || 0);
+export function setTeacher(on: boolean, from: number) {
+  atomic(() => {
+    if (on && !teacherId()) {
+      const id = Number(
+        run(
+          "INSERT INTO users(name,no,email,admin,verified,created) VALUES('Staj Hocası','',?,1,1,CURRENT_TIMESTAMP)",
+          teacherMail,
+        ).lastInsertRowid,
+      );
+      // Kimsenin bilmediği bir parola. Bu hesaba yalnız düğmeyle girilir.
+      setPassword(id, randomBytes(32).toString("hex"));
+      for (const n of all(
+        "SELECT * FROM notes WHERE owner=? ORDER BY id",
+        from,
+      )) {
+        const copy = run(
+          "INSERT INTO notes(owner,message,thread) VALUES(?,?,?)",
+          id,
+          n.message,
+          n.thread,
+        ).lastInsertRowid;
+        run(
+          "UPDATE notes SET created=?,seen=? WHERE id=?",
+          n.created,
+          n.seen,
+          Number(copy),
+        );
+      }
+    }
+    run("UPDATE settings SET teacher=?", Number(on));
+    if (!on) run("DELETE FROM sessions WHERE uid=?", teacherId());
   });
 }
 export const taken =

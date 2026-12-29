@@ -112,7 +112,7 @@ test("Defter son günü yönerge ve bölüm ilanına göre hesaplanır", () => {
   assert.equal(bookDue("2026-08-28"), "2026-10-30");
   assert.equal(bookDue("2027-08-02"), "");
   assert.match(bookNote("2026-08-28", "2026-10-30"), /30\.10\.2026\.$/);
-  assert.match(bookNote("2026-08-28", "2026-10-31"), /komisyon karar/);
+  assert.match(bookNote("2026-08-28", "2026-10-31"), /kararı komisyon verir/);
   assert.equal(advice("2027-08-23", "2027-09-17").length, 1);
 });
 test("Kapanmayan etiketli dosya sunucuyu kilitlemez", async () => {

@@ -100,6 +100,14 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
   return (
     <article className="narrow signIn">
       <h2>{titles[mode]}</h2>
+      {v.teacher && mode === "login" && (
+        <div className="teacher">
+          <button type="button" onClick={() => send("teacherLogin")}>
+            Hoca girişi
+          </button>
+          <small>Staj hocası parola yazmadan komisyon paneline girer.</small>
+        </div>
+      )}
       {mode === "setup" && (
         <p>
           Komisyon başkanı hesabını açın. Kurulum kodu, uygulamanın çalıştığı
@@ -240,6 +248,34 @@ export function ChangePassword({ must, send }: { must: boolean; send: Send }) {
         <Password label="Yeni parola" fresh />
         <button>Parolayı değiştir</button>
       </form>
+    </article>
+  );
+}
+export function TeacherEntry({ v, send }: { v: View; send: Send }) {
+  return (
+    <article>
+      <h3>Hoca girişi</h3>
+      <p>
+        Açıkken giriş ekranında “Hoca girişi” düğmesi görünür. Hoca parola
+        yazmadan girer, bütün başvuruları ve soruları sizin gibi görür ve karar
+        verir. Hesapları ve silme ayarlarını değiştiremez.
+      </p>
+      <p className={v.teacher && v.realStudents ? "warning" : "hint"}>
+        {v.teacher && v.realStudents
+          ? "Dikkat: gerçek öğrenci hesabı var ve hoca girişi açık. Siteyi açan herkes öğrenci belgelerini görebilir. Kapatıp hocaya Hesaplar’dan parolalı hesap açın."
+          : "Düğmeye siteyi açan herkes basabilir. Gerçek öğrenci verisi girmeden veya siteyi internete açmadan önce kapatın."}
+      </p>
+      <button
+        className="light"
+        aria-pressed={!!v.teacher}
+        onClick={() => {
+          const f = new FormData();
+          f.set("on", v.teacher ? "" : "on");
+          void send("teacher", 0, f);
+        }}
+      >
+        {v.teacher ? "Hoca girişini kapat" : "Hoca girişini aç"}
+      </button>
     </article>
   );
 }

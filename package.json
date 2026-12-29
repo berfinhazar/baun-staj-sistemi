@@ -9,7 +9,8 @@
     "test": "node --import tsx --test test/*.test.ts",
     "test:flow": "node test/flow.mjs",
     "demo": "node scripts/demo.mjs",
-    "backup": "node scripts/yedek.mjs"
+    "backup": "node scripts/yedek.mjs",
+    "hoca": "node --import tsx scripts/hoca.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^6.0.0",

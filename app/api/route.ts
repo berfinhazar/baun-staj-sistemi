@@ -221,6 +221,7 @@ export async function GET(req: NextRequest) {
           versions,
           demo,
           setup: !!setupCode(),
+          teacher: accounts.teacherOpen(),
           chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
           mail: accounts.canMail(),
           today: today(),
@@ -434,8 +435,13 @@ export async function GET(req: NextRequest) {
 // Hesaplar, silme talepleri ve süresi dolan kayıtlar yalnız başkana gider.
 function officeView(me: number) {
   return {
+    teacher: accounts.teacherOpen(),
+    guest: me === accounts.teacherId(),
+    realStudents: one(
+      "SELECT count(*) n FROM users WHERE admin=0 AND email NOT LIKE '%@example.test'",
+    )?.n,
     accounts: all(
-      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
+      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? AND email!='hoca@staj.yerel' ORDER BY admin DESC,name",
       me,
     ),
     samples: demo
@@ -597,6 +603,10 @@ export async function POST(req: NextRequest) {
       }
       return signIn(req, Number(found!.id));
     }
+    if (action === "teacherLogin") {
+      if (!accounts.teacherOpen()) return fail("Hoca girişi kapalı.", 403);
+      return signIn(req, accounts.teacherId());
+    }
     if (action === "register" || action === "setup") {
       if (accounts.limited(from, 30)) return fail(late, 429);
       if (!get("informed"))
@@ -709,6 +719,37 @@ export async function POST(req: NextRequest) {
       run("DELETE FROM sessions WHERE token=?", req.cookies.get("staj")!.value);
       success.cookies.delete("staj");
       return success;
+    }
+    // Parolasız girilen hesap başka hesapları ve silmeyi yönetemez.
+    if (
+      accounts.teacher(u) &&
+      [
+        "password",
+        "staffAdd",
+        "temporary",
+        "verifyUser",
+        "removeUser",
+        "keepUser",
+        "removeSamples",
+        "retain",
+        "destroy",
+        "address",
+        "teacher",
+      ].includes(action)
+    )
+      return fail(
+        "Bu işlem için başkanın kendi hesabıyla giriş yapması gerekir.",
+        403,
+      );
+    if (u.admin === 1 && action === "teacher") {
+      accounts.setTeacher(get("on") === "on", Number(u.id));
+      return NextResponse.json({
+        ok: true,
+        message:
+          get("on") === "on"
+            ? "Hoca girişi açıldı. Giriş ekranında düğmesi görünür."
+            : "Hoca girişi kapatıldı, açık oturumu da sonlandı.",
+      });
     }
     if (action === "password") {
       if (accounts.limited("parola:" + u.id, 8, false)) return fail(late, 429);
@@ -883,7 +924,7 @@ export async function POST(req: NextRequest) {
       ["temporary", "verifyUser", "removeUser", "keepUser"].includes(action)
     ) {
       const other = one("SELECT * FROM users WHERE id=? AND id!=?", id, u.id);
-      if (!other) return fail();
+      if (!other || accounts.teacher(other)) return fail();
       if (action === "temporary") {
         const password = accounts.temporary();
         accounts.setPassword(id, password, 1);

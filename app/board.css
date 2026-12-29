@@ -624,3 +624,13 @@ label > input[type="checkbox"] {
 .uploadLine + input[type="search"] {
   margin-top: 12px;
 }
+.teacher {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.teacher small {
+  text-align: center;
+}

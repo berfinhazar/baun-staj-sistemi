@@ -25,6 +25,7 @@ import {
   Notice,
   Retention,
   SignIn,
+  TeacherEntry,
   type Reply,
 } from "./Account";
 import { Guide, KeyDates } from "./Guide";
@@ -199,6 +200,7 @@ export default function Page() {
         !out.verify &&
         [
           "login",
+          "teacherLogin",
           "register",
           "setup",
           "verify",
@@ -1128,33 +1130,40 @@ export default function Page() {
               <h2>Ayarlar</h2>
             </div>
             {!member && <Devices v={v} send={send} submit={submit} />}
-            <ChangePassword must={false} send={send} />
+            {!v.guest && <ChangePassword must={false} send={send} />}
             {chair && (
               <>
-                <Accounts v={v} send={send} />
-                <Retention v={v} send={send} submit={submit} />
-                <article>
-                  <h3>Staj bürosu</h3>
-                  <p>
-                    Onaylanan başvuruların EK-3 tablosu bu adrese gönderilir.
-                  </p>
-                  <form className="uploadLine" onSubmit={submit("address")}>
-                    <label>
-                      E-posta adresi
-                      <input
-                        type="email"
-                        required
-                        name="address"
-                        defaultValue={
-                          v.address.endsWith(".test") && !v.demo
-                            ? ""
-                            : v.address
-                        }
-                      />
-                    </label>
-                    <button>Kaydet</button>
-                  </form>
-                </article>
+                {!v.guest && (
+                  <>
+                    <TeacherEntry v={v} send={send} />
+                    <Accounts v={v} send={send} />
+                    <Retention v={v} send={send} submit={submit} />
+                  </>
+                )}
+                {!v.guest && (
+                  <article>
+                    <h3>Staj bürosu</h3>
+                    <p>
+                      Onaylanan başvuruların EK-3 tablosu bu adrese gönderilir.
+                    </p>
+                    <form className="uploadLine" onSubmit={submit("address")}>
+                      <label>
+                        E-posta adresi
+                        <input
+                          type="email"
+                          required
+                          name="address"
+                          defaultValue={
+                            v.address.endsWith(".test") && !v.demo
+                              ? ""
+                              : v.address
+                          }
+                        />
+                      </label>
+                      <button>Kaydet</button>
+                    </form>
+                  </article>
+                )}
                 <article>
                   <h3>Geçmiş soru arşivi</h3>
                   <p>
