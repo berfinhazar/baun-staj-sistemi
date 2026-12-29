@@ -127,6 +127,7 @@ try {
     "login",
     "register",
     "forgot",
+    "resend",
     "verify",
     "reset",
     "setup",

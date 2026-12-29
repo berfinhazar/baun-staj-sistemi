@@ -1415,12 +1415,12 @@ export async function POST(req: NextRequest) {
       const address = z
         .email()
         .parse(one("SELECT address FROM settings")?.address);
-      if (
-        !selected.length ||
-        selected.length !== rows.length ||
-        address.endsWith(".test")
-      )
-        return fail("Adres ve seçimleri kontrol edin.");
+      if (!selected.length || selected.length !== rows.length)
+        return fail("Onaylı ve henüz gönderilmemiş kayıtları seçin.");
+      if (address.endsWith(".test"))
+        return fail(
+          "Önce Ayarlar → Staj bürosu bölümüne e-posta adresini yazın.",
+        );
       const locked = atomic(() => {
         if (
           selected.some((i) => one("SELECT app FROM delivery WHERE app=?", i))
@@ -1446,9 +1446,9 @@ export async function POST(req: NextRequest) {
           ],
         });
         if (!receipt.accepted.length) throw Error();
-      } catch {
+      } catch (e) {
         selected.forEach((i) => run("DELETE FROM delivery WHERE app=?", i));
-        return fail("SMTP teslimi doğrulanamadı. Durumlar korunuyor.");
+        return fail(mailProblem(e) + " Kayıtların durumu değişmedi.");
       }
       atomic(() =>
         selected.forEach((i) => advance(i, "sent", "", Number(u.id))),

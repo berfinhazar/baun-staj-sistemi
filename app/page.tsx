@@ -325,6 +325,8 @@ export default function Page() {
   );
   if (admin && !member && !filter)
     rows.sort((a, b) => urgency(b) - urgency(a) || b.id - a.id);
+  // Örnek büro adresine e-posta çıkmaz.
+  const mails = v.mail && !v.address.endsWith(".test");
   // Üç toplu iş var: büroya gönderme, stajı onaylama ve danışmana aktarma.
   const batch = (r: RecordRow) =>
     r.incidents?.some((x) => !x.result)
@@ -1093,11 +1095,13 @@ export default function Page() {
                       ) : (
                         <>
                           <small>
-                            {v.mail
+                            {mails
                               ? "Alıcı: " + v.address
-                              : v.demo
-                                ? "Demo modunda e-posta gönderilmez."
-                                : "E-posta kapalı. Excel’i büroya kendiniz iletin."}
+                              : v.mail
+                                ? "Büro adresi girilmemiş. Ayarlar → Staj bürosu bölümüne yazınca Excel e-postayla gider."
+                                : v.demo
+                                  ? "Demo modunda e-posta gönderilmez."
+                                  : "E-posta kapalı. Excel’i büroya kendiniz iletin."}
                           </small>
                           <a href={"/api?export=approved&ids=" + ids.join(",")}>
                             <Download size={16} /> EK-3 Excel’i indir
@@ -1108,10 +1112,10 @@ export default function Page() {
                               ids.forEach((i) =>
                                 f.append("selected", String(i)),
                               );
-                              send(v.mail ? "sendOffice" : "simulate", 0, f);
+                              send(mails ? "sendOffice" : "simulate", 0, f);
                             }}
                           >
-                            {v.mail
+                            {mails
                               ? "Staj bürosuna gönder"
                               : v.demo
                                 ? "Büroya gönderimi simüle et"

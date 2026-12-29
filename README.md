@@ -1,14 +1,36 @@
 # BAÜN · Yaz Stajı Merkezi
 
-İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır. Gerçek öğrenci verisiyle açmadan önce [gerçek kullanım](docs/11-gercek-kullanim.md) sayfasındaki adımları tamamlayın.
+İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır. 
+**Canlı site: https://baunstaj.onrender.com**
 
-[Görüşmedeki istekler, sunum sırası ve kurum ayarları](docs/08-transkript.md)
+![Ana sayfa](docs/merkez.png)
 
-## Çalıştırma
+| Nasıl denenir | Nereden |
+|---|---|
+| Parolasız, kurgu kayıtlarla | Giriş yap sayfasının sağındaki **Hoca olarak gir** ve **Öğrenci olarak gir** düğmeleri. Doğrudan adresi [baunstaj-demo.onrender.com](https://baunstaj-demo.onrender.com) |
+| Öğrenci hesabıyla | **Kayıt ol**. Doğrulama kodu e-postayla gelir. |
+| Komisyon başkanı olarak | **Komisyon başkanı koduyla gir**. Kod depoda yazmaz, proje sahibi verir. |
+
+Site ücretsiz sunucuda çalışır. 15 dakika kullanılmazsa uyur, sonraki ilk açılış yaklaşık bir dakika sürer. Taranmış belge okuma da birkaç dakika sürebilir. Kurgu olmayan belge veya kişisel bilgi yüklemeyin.
+
+Bu bir ders projesidir, üniversitenin resmî sitesi değildir. Gerçek öğrenci verisiyle açmadan önce [gerçek kullanım](docs/11-gercek-kullanim.md) sayfasındaki adımları tamamlayın.
+
+## Neler yapar
+
+- **Başvuru:** EK-1, EK-3 ve ücretlide EK-2 yüklenir. EK-1, [25 denetim kuralına](docs/04-denetim.md) göre kontrol edilir. Hatalı belge gerekçesiyle geri döner, öğrenci düzeltir ya da itiraz eder.
+- **Komisyon:** Onay, toplu EK-3 Excel’i ve staj bürosuna gönderim, imzalı belgenin öğrenciye iletilmesi.
+- **Staj sonu:** Defter özeti, sayfa belirterek iade, sicil fişi arşivi, son onay ve danışman tablosu.
+- **Staj asistanı:** Yönerge, el kitabı, akademik takvim ve onaylı yanıtlardan cevap verir. Bulamazsa en yakın bilgiyi gösterir ve soruyu komisyona iletir. Konu dışı soruyu kapatır.
+- **Bildirim:** Site içi ve e-posta. Bot anahtarı girilirse Telegram, ana ekrana eklenirse telefon bildirimi.
+- **Güvenlik ve KVKK:** Şifreli veritabanı, belge erişim kaydı, veri kopyası ve silme. Belgeler bulut yapay zekâsına gönderilmez.
+
+[Görüşmedeki istekler ve uygulamadaki karşılıkları](docs/08-transkript.md)
+
+## Bilgisayarda çalıştırma
 
 Node 22.13+ veya 24 ve npm gerekir. Ollama isteğe bağlıdır. İki ayrı çalışma biçimi vardır. Uygulama [bu adreste](http://127.0.0.1:3100) açılır ve yalnız aynı bilgisayardan görünür. Aynı anda tek sunucu çalıştırın.
 
-**Örnek kayıtlarla sunum**
+**Örnek kayıtlarla**
 
 ```sh
 npm ci
@@ -33,9 +55,9 @@ npm start
 
 Sayfayı ilk açtığınızda terminalde sekiz haneli bir **ilk kurulum kodu** yazar. Giriş yap sayfasında bu kodla komisyon başkanı hesabını açın. Öğrenciler **kayıt ol** bağlantısıyla kendi hesabını açar. Komisyon üyelerini başkan, Ayarlar → Hesaplar bölümünden ekler.
 
-`npm start` yanında ayrı bir **demo alanı** da açar (3101 portu). Giriş sayfasındaki **Hoca olarak incele** ve **Öğrenci olarak incele** düğmeleri parola istemeden oraya götürür. Demo alanı ayrı süreçtir, `demo-alani.sqlite` dosyasını kullanır, gerçek kayıtlara ulaşamaz, dışarıya ileti veya model çağrısı göndermez. Örnekleri 24 saatte bir ya da düğmeyle sıfırlanır. `STAJ_DEMO_SITE=0` ile kapatılır. Kapı değiştirmek için `PORT` verin, demo bir sonraki kapıda açılır.
+`npm start` yanında ayrı bir **demo alanı** da açar (3101 portu). Giriş sayfasındaki **Hoca olarak gir** ve **Öğrenci olarak gir** düğmeleri parola istemeden oraya götürür. Demo alanı ayrı süreçtir, `demo-alani.sqlite` dosyasını kullanır, gerçek kayıtlara ulaşamaz, dışarıya ileti veya model çağrısı göndermez. Örnekleri 24 saatte bir ya da düğmeyle sıfırlanır. `STAJ_DEMO_SITE=0` ile kapatılır. Kapı değiştirmek için `PORT` verin, demo bir sonraki kapıda açılır.
 
-## Sunumda izlenecek yol
+## Ayrıntılı inceleme yolu
 
 1. Belge merkezinden resmî staj yönergesini indirin. Tarih hesaplayıcıda 03.08.2026 ve 20 gün için 28.08.2026 sonucunu gösterin. Cumartesiyi açınca tarih 25.08.2026 olur.
 2. Öğrenci hesabında yeni başvuru açın. Örnek firma ve aynı tarihleri girin. Ücretli seçiminde Ek-2 de gerekir. İki onayı işaretleyin. Eğitim senaryosunda imzasız formu seçin. Madde 22 gerekçesini görün. İtiraz edebilir veya düzeltip örnek başvuruyla yeniden gönderebilirsiniz.
@@ -58,13 +80,14 @@ OPENAI_API_KEY=
 OPENAI_MODEL=gpt-6-luna
 SMTP_URL=
 MAIL_FROM=
+BREVO_API_KEY=
 TELEGRAM_BOT_TOKEN=
 OLLAMA_URL=
 OLLAMA_MODEL=
 PUSH_CONTACT=
 ```
 
-E-posta hesabı en kolay Ayarlar → E-posta gönderimi bölümünden bağlanır ve `SMTP_URL` değerinin yerine geçer. Açılırsa başkanın Ayarlar sayfasında büro adresini de değiştirmesi gerekir. Telegram için kullanıcı Ayarlar'da kanal seçer, üretilen /start mesajını özel bot sohbetine gönderir ve eşleştirir. Bot güncelleme yönteminin getUpdates ile uyumlu olması gerekir. Bildirimler dışarıya yalnız sonuç cümlesini yollar, kişisel ayrıntı içermez. Büro eki açık gönderim eylemiyle iletilir.
+E-posta hesabı en kolay Ayarlar → E-posta gönderimi bölümünden bağlanır ve `SMTP_URL` değerinin yerine geçer. SMTP kapıları kapalı sunucularda `BREVO_API_KEY` kullanılır. `MAIL_FROM` Brevo’da doğrulanmış olmalıdır. Excel’in staj bürosuna gitmesi için başkan Ayarlar sayfasında büro adresini de yazar. Telegram için kullanıcı Ayarlar'da kanal seçer, üretilen /start mesajını özel bot sohbetine gönderir ve eşleştirir. Bot güncelleme yönteminin getUpdates ile uyumlu olması gerekir. Bildirimler dışarıya yalnız sonuç cümlesini yollar, kişisel ayrıntı içermez. Büro eki açık gönderim eylemiyle iletilir.
 
 ## Doğrulama
 
@@ -88,9 +111,9 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 
 ## Sınırlar
 
-Eğitim örnekleri ve hazır kararlar sunum içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
+Eğitim örnekleri ve hazır kararlar deneme içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
 
-Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Gerçek belge, el yazısı, Ollama, gerçek SMTP ve telefon bildirimi teslimi denenmedi. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
+Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Canlı sitede kayıt kodu ve yanıt e-postaları denendi. Gerçek belge, el yazısı, Ollama ile görsel model, Telegram ve telefon bildirimi teslimi denenmedi. Canlı sitede görsel model yoktur. Belgeler OCR ve kurallarla okunur, ıslak imza ve kaşeye komisyon karar verir. WhatsApp bildirimi yoktur. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
 
 [Deney sonuçları](docs/05-test-sonuclari.md) dosyasında senaryolar ve sınırlar listelenir. Derlemeden sonra yerel posta denemesi için `node test/mail.mjs` çalıştırılabilir.
 
