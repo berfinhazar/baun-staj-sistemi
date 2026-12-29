@@ -1,5 +1,6 @@
 import { createTransport } from "nodemailer";
 import { one, all, run } from "./db";
+import { push } from "./push";
 import knowledge from "./knowledge.json" with { type: "json" };
 import { faq } from "./shared";
 import { calendar, windows, work, nextDay } from "./rules";
@@ -22,7 +23,7 @@ export async function telegram(method: string, payload: object) {
 }
 export async function flush() {
   for (const row of all(
-    "SELECT o.note,o.channel,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
+    "SELECT o.note,o.channel,n.owner,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
   )) {
     if (
       !run(
@@ -41,6 +42,7 @@ export async function flush() {
           subject: "Staj Merkezi",
           text,
         });
+      else if (row.channel === "PUSH") await push(Number(row.owner), text);
       else await telegram("sendMessage", { chat_id: row.chat, text });
       run("UPDATE outbox SET state='sent' WHERE note=?", row.note);
     } catch {

@@ -4,15 +4,16 @@
 
 | Görüşmedeki iş | Uygulamada gösterilecek işlem |
 | --- | --- |
-| Hatalı başvuruyu firmaya dönmeden yakalama | Takvimden başlangıç seçilir. Seçim başvuru ekranına taşınır. EK-1 ve EK-3 istenir. Ücretlide EK-2 de zorunludur. 25 etkin madde ve belirsiz kontroller raporda gösterilir. |
+| Hatalı başvuruyu firmaya dönmeden yakalama | Takvimden başlangıç seçilir. Seçim başvuru ekranına taşınır. EK-1 ve EK-3 istenir. Ücretlide EK-2 de zorunludur. EK-3’teki kişi ve tarihler başvuruyla karşılaştırılır. 25 etkin madde ve belirsiz kontroller raporda gösterilir. |
 | Hatalı sonuç ve yeniden gönderim | Öğrenci itiraz eder veya evrakı yeniler. Komisyon gerekçe girer. Önceki sürümler ve olay kayıtları saklanır. |
 | Gerekli olduğunda evrak aslını görme | Başkan **Belge aslı iste** ile belgeyi, gerekçeyi ve teslim yerini yazar. Öğrenci talebi görür. Teslim kaydedilmeden onay tamamlanamaz. |
-| Sigorta | Onaylı kayıtlar seçilir. Tek XLSX dosyası indirilebilir veya SMTP ayarlıysa büroya gönderilebilir. Adres ayarlardan değişir. Gönderim ve taranmış onay belgesi öğrenciye bildirilir. |
+| Sigorta | Onaylı kayıtlar seçilir. Resmî EK-3 düzeninde tek XLSX dosyası indirilebilir veya SMTP ayarlıysa büroya gönderilebilir. Adres ayarlardan değişir. Gönderim ve taranmış onay belgesi öğrenciye bildirilir. |
 | Defter | Staj bittikten sonra öğrenci PDF yükler. Komisyon yerel özet alır. İadede sayfa ve gerekçe gerekir. Örneğin 2, 4-6 girişi PDF uzunluğuyla karşılaştırılır. Yeniden yüklemede eski özet temizlenir. |
-| Sicil ve son onay | Komisyon mühürlü zarfı kaydeder. Tarama isteğe bağlıdır. Defter kabul edilince ve sicil teslim edilince **Stajı onayla** açılır. Ardından **Danışman tablosuna aktar** kullanılır. |
+| Sicil ve son onay | Komisyon mühürlü zarfı kaydeder. Tarama isteğe bağlıdır. **Arşiv** sekmesinde yıl, öğrenci ve belge türüyle yıllar sonra bulunur. Defter kabul edilince ve sicil teslim edilince **Stajı onayla** açılır. Ardından **Danışman tablosuna aktar** kullanılır. |
 | Danışman | Ad, soyad, öğrenci numarası, başlangıç, bitiş ve firma salt okunur ekranda ve Excel çıktısında yer alır. Öğrenciye not girişinin beklendiği bildirilir. OBS girişi danışmana aittir. |
 | Sohbet | Öğrenci geçmiş bir konuşmayı bulup sürdürebilir. Kapsam dışı sorular kapanır. Yanıtsız sorular komisyona gider. Başkan onay, yanlış veya düzeltme kararı verir. Paylaşılabilir onaylı yanıtlar benzer sorularda kullanılır. |
-| Bildirim | Uygulama içi bildirimler her zaman çalışır. E-posta ve Telegram için sunucu yapılandırması ve kullanıcı tercihi gerekir. |
+| Bildirim | Uygulama içi bildirimler her zaman çalışır. E-posta ve Telegram için sunucu yapılandırması ve kullanıcı tercihi gerekir. Telefon bildirimi için uygulama ana ekrana eklenir ve HTTPS adresi gerekir. |
+| Görsel süreç anlatımı | Ana sayfadaki 17 adım belgeleri bağlar. Giriş yapan öğrencinin adımı işaretlenir. |
 
 ## Takvim ve kaynaklar
 

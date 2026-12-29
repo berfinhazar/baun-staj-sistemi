@@ -27,6 +27,10 @@ const server = spawn(
 let browser;
 try {
   browser = await chromium.launch({ channel: "chrome" });
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(base).catch(() => null)) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
   const user = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const admin = await browser.newPage({
     viewport: { width: 1280, height: 914 },
@@ -50,8 +54,7 @@ try {
   await admin.locator("#takvim input[type=date]").fill("2026-08-03");
   assert.match(await admin.locator(".plan").innerText(), /14.07.2026/);
   assert.equal(await admin.locator(".dayList .included").count(), 20);
-  await admin.locator(".timeline button").nth(5).click();
-  assert.match(await admin.locator(".tip").innerText(), /PDF/);
+  assert.equal(await admin.locator(".phases li").count(), 17);
   const docs = user.locator("#evrak a.doc");
   assert.equal(await docs.count(), 10);
   const paths = new Map();

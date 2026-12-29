@@ -26,6 +26,10 @@
 
 Başkan yalnız herkes için uygun, kişisel bilgi içermeyen yanıtlar için genel kullanım kutusunu seçmelidir. Bu seçim olmadığında düzeltme ilgili öğrenciye özgüdür. Öğrenci bildirimlerde soruyu ve yeni yanıtı görür. E-posta ve Telegram etkinse dışarıya yalnız genel uyarı gönderilir.
 
+Aynı şeyi soran bekleyen sorular yanıt ekranında birlikte listelenir. Seçilenlere tek yanıt yazılır ve her öğrenci kendi bildirimini alır. “Hocam bizim staj ne oldu?” sorusunu asistan öğrencinin kendi kaydından yanıtlar, bu soru komisyona gitmez.
+
+Başkan geçmiş soru-cevapları Ayarlar’dan içe aktarır. Dosyada “soru” ve “cevap” sütunları bulunmalı, öğrenci adı veya numarası olmamalıdır.
+
 ## OpenAI ayarı
 
 Proje kökündeki .env.local dosyasında OPENAI_API_KEY alanına kendi anahtarınızı yazın. Sunucuyu yeniden başlatın. Anahtar boşsa yerel rehber, komisyon ve bildirimler çalışır. ZIP'e sadece boş .env.example eklenmiştir.

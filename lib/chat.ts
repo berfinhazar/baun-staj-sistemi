@@ -8,6 +8,14 @@ import {
   outsideReply as outOfScope,
 } from "./services";
 import { faq } from "./shared";
+import { similarity } from "./similar";
+import {
+  asksStatus,
+  dateAnswer,
+  factAnswer,
+  statusAnswer,
+  type Status,
+} from "./assistant";
 import knowledge from "./knowledge.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 export const chatModel = () => process.env.OPENAI_MODEL?.trim() || "gpt-6-luna";
@@ -20,7 +28,7 @@ const normalize = (s: string) =>
     .replace(/[^a-z0-9 ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-const personal = (s: string) =>
+export const personal = (s: string) =>
   /@|https?:|(?:\d[\s().-]*){7}|sk-|(?:^|\s)(?:adım|ismim|adresim)\s/iu.test(
     s.replace(/adım adım/giu, ""),
   );
@@ -61,14 +69,28 @@ const docQuestions = [
   ],
   ["zorunluluk", "Staj zorunluluk belgesi dosyasını buradan indirebilirsiniz."],
 ];
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(
+    new Date(),
+  );
 function local(q: string, prior: string[][], previous: string) {
   const key = normalize(q);
   if (clearlyUnrelated(q)) return outOfScope;
   const approved = prior.find(([question]) => normalize(question) === key);
   if (approved && approved[1] !== outOfScope)
     return approved[1] + " · Komisyon";
+  const digits = (s: string) => (s.match(/\d+/g) || []).join(" ");
+  const near = prior.find(
+    ([question, a]) =>
+      a !== outOfScope &&
+      similarity(question, q) >= 0.7 &&
+      digits(question) === digits(q),
+  );
+  if (near) return near[1] + " · Komisyon";
   const late = lateApplication(q, previous);
   if (late) return late;
+  const calculated = dateAnswer(q, today()) || factAnswer(q);
+  if (calculated) return calculated;
   if (/^(merhaba|selam|selamlar|gunaydin|iyi gunler)$/.test(key))
     return "Merhaba! Staj belgeleri, başvuru tarihleri veya defter teslimi hakkında ne öğrenmek istersiniz?";
   if (/^(tesekkur|sag ol|sagol)/.test(key))
@@ -345,6 +367,12 @@ export async function chatReply(
   thread: string,
   previous = "",
 ) {
+  if (!owner && asksStatus(q))
+    return {
+      answer:
+        "Başvurunuzun durumunu görebilmem için öğrenci hesabınızla giriş yapın.",
+      thread: "",
+    };
   if (!owner) {
     const answer = local(q, [], previous) || clarify(q);
     return {
@@ -368,6 +396,7 @@ export async function chatReply(
       (r) =>
         r.status !== "wrong" &&
         r.status !== "outside" &&
+        r.status !== "system" &&
         !personal(String(r.question) + " " + String(r.answer)),
     )
     .map(
@@ -380,10 +409,19 @@ export async function chatReply(
     .reverse()
     .join("\n");
   const prior = all(
-    "SELECT question,answer FROM questions WHERE verified=1 AND (shared=1 OR owner=?) AND answer!='' ORDER BY updated DESC,id DESC LIMIT 500",
+    "SELECT question,answer FROM questions WHERE verified=1 AND (shared=1 OR owner=?) AND answer!='' ORDER BY updated DESC,id DESC LIMIT 3000",
     owner,
   ).map((r) => [String(r.question), String(r.answer)]);
+  const own = asksStatus(q)
+    ? statusAnswer(
+        all(
+          "SELECT company,status,start,end,received FROM apps WHERE owner=? ORDER BY id DESC",
+          owner,
+        ) as unknown as Status[],
+      )
+    : "";
   let answer =
+    own ||
     local(
       q,
       prior.filter(
@@ -391,9 +429,12 @@ export async function chatReply(
           a !== outOfScope && !a.includes("Bu konu staj kapsamı dışındadır."),
       ),
       context,
-    ) || clarify(q);
-  let origin = "Yerel rehber";
+    ) ||
+    clarify(q);
+  let origin = own ? "Başvuru kaydı" : "Yerel rehber";
   if (
+    !own &&
+    !dateAnswer(q, today()) &&
     process.env.OPENAI_API_KEY &&
     q.length <= 600 &&
     answer !== outOfScope &&
@@ -426,7 +467,13 @@ export async function chatReply(
     }
   }
   const status =
-    answer === outOfScope ? "outside" : answer ? "open" : "pending";
+    answer === outOfScope
+      ? "outside"
+      : own
+        ? "system"
+        : answer
+          ? "open"
+          : "pending";
   if (!answer) origin = "Komisyon bekleniyor";
   atomic(() => {
     run(
@@ -509,5 +556,63 @@ export function review(
         (text ? " · " + text : ""),
     );
     return true;
+  });
+}
+
+// Tek yanıtı seçilen benzer sorulara da işler. Her öğrenci kendi bildirimini alır.
+export function reviewSimilar(source: number, ids: number[], note: string) {
+  const text =
+    note ||
+    String(
+      one("SELECT answer FROM questions WHERE id=?", source)?.answer || "",
+    );
+  let n = 0;
+  if (text)
+    for (const id of [...new Set(ids)].slice(0, 100)) {
+      if (id === source) continue;
+      const q = one(
+        "SELECT answer,verified,status FROM questions WHERE id=?",
+        id,
+      );
+      if (!q || q.verified || ["outside", "system"].includes(String(q.status)))
+        continue;
+      if (review(id, q.answer === text ? "confirm" : "edit", text, false, ""))
+        n++;
+    }
+  return n;
+}
+// Komisyonun geçmiş soru-cevap arşivi doğrudan onaylı kaynak olur.
+export function importArchive(rows: [string, string][]) {
+  return atomic(() => {
+    let added = 0,
+      changed = 0;
+    for (const [question, answer] of rows) {
+      const q = question.trim().slice(0, 600),
+        a = answer.trim().slice(0, 4000);
+      if (!q || !a) continue;
+      const old = one(
+        "SELECT id,answer FROM questions WHERE owner=0 AND question=?",
+        q,
+      );
+      if (old) {
+        if (old.answer !== a) {
+          run(
+            "UPDATE questions SET answer=?,updated=CURRENT_TIMESTAMP WHERE id=?",
+            a,
+            old.id,
+          );
+          changed++;
+        }
+        continue;
+      }
+      run(
+        "INSERT INTO questions(owner,question,answer,verified,shared,thread,origin,status,created,updated,original) VALUES(0,?,?,1,1,'archive-import','Geçmiş soru arşivi','confirmed',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)",
+        q,
+        a,
+        a,
+      );
+      added++;
+    }
+    return { added, changed };
   });
 }

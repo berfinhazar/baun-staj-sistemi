@@ -1,0 +1,293 @@
+import {
+  advice,
+  calendar,
+  exams,
+  iso,
+  nextDay,
+  parseDate,
+  windowCheck,
+  windows,
+  work,
+} from "./rules";
+import { plain } from "./form";
+import { guidance, stages, type Stage } from "./shared";
+const clean = (s: string) =>
+  plain(s)
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const show = (s: string) => s.split("-").reverse().join(".");
+const minus = (s: string, n: number) =>
+  iso(new Date(Date.parse(s) - n * 86400000));
+const weekday = (s: string) =>
+  new Date(s).toLocaleDateString("tr-TR", { weekday: "long", timeZone: "UTC" });
+// Planlanabilecek ilk yaz dönemi.
+export const season = (today: string) =>
+  Object.keys(windows)
+    .map(Number)
+    .find((y) => !windows[y][1] || minus(windows[y][1], 27) > today) ?? 2027;
+const months =
+  "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik".split(
+    " ",
+  );
+export function findDates(text: string, year: number) {
+  const s = plain(text);
+  const out: string[] = [];
+  for (const m of s.matchAll(
+    /\b(\d{1,2})(?:\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})|\s+(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)[a-z]*(?:\s+(\d{4}))?)/g,
+  )) {
+    const month = m[2] ? +m[2] : months.indexOf(m[4]) + 1;
+    const d = parseDate([m[1], month, m[3] || m[5] || year].join("."));
+    if (d) out.push(d);
+  }
+  return out;
+}
+function plan(start: string, sat: boolean) {
+  const end = calendar(start, sat);
+  if (!end)
+    return (
+      show(start) + " için kayıtlı akademik takvim yok. Tarihi komisyona sorun."
+    );
+  if (!work(start, sat))
+    return (
+      show(start) +
+      " " +
+      weekday(start) +
+      " ve iş günü sayılmıyor. Başlangıç için bir iş günü seçin."
+    );
+  const check = windowCheck(start, end, sat);
+  return [
+    show(start) +
+      " " +
+      weekday(start) +
+      " günü başlarsanız 20. iş günü " +
+      show(end) +
+      " " +
+      weekday(end) +
+      " (cumartesi " +
+      (sat ? "dahil" : "hariç") +
+      ").",
+    check.ok === false
+      ? "Bu tarihler yaz stajı dönemine uymuyor. " + span(+start.slice(0, 4))
+      : "Belgelerinizi en geç " +
+        show(minus(start, 20)) +
+        " tarihinde yükleyin.",
+    check.ok === null
+      ? "Güz yarıyılı başlangıcı açıklanmadığı için sonuç kesin değil."
+      : "",
+    ...advice(start, end),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+function span(year: number) {
+  const w = windows[year];
+  if (!w) return year + " yılı için kayıtlı akademik takvim yok.";
+  let first = w[0];
+  while (!work(first, false)) first = nextDay(first);
+  return (
+    year +
+    " yaz stajı dönemi " +
+    show(w[0]) +
+    (w[1]
+      ? " – " + show(w[1]) + "."
+      : " tarihinde başlar. Bitiş, güz yarıyılı takvimi açıklanınca kesinleşir.") +
+    " İlk iş günü " +
+    show(first) +
+    "."
+  );
+}
+export function dateAnswer(text: string, today: string) {
+  const key = clean(text);
+  const year = +(key.match(/\b(20\d{2})\b/)?.[1] || season(today));
+  const dates = findDates(text, year);
+  const sat = /cumartesi(?:leri)? (?:de )?(?:dahil|calis|evet)/.test(key);
+  const source = " · Akademik takvim, EK-1 md. 21, 26";
+  if (/\b(final|butunleme|but|yariyil sonu|sinav)/.test(key) && !dates.length) {
+    if (!/ne zaman|hangi|tarih|takvim/.test(key)) return "";
+    const e = exams[year];
+    return e
+      ? year +
+          " bahar yarıyıl sonu sınavları " +
+          e.final +
+          ", bütünleme sınavları " +
+          e.resit +
+          ". Yaz stajı bütünlemeden sonra başlar. Diğer sınavlar için Öğrenci İşleri takvimine bakın. · Akademik takvim"
+      : "";
+  }
+  if (dates.length >= 2) {
+    const [a, b] = dates;
+    const check = windowCheck(a, b, sat);
+    return (
+      [
+        show(a) +
+          " – " +
+          show(b) +
+          (check.ok === false
+            ? " yaz stajı için uygun değil. "
+            : check.ok
+              ? " uygun. "
+              : " şimdilik uygun görünüyor. ") +
+          check.reason,
+        check.ok === false && calendar(a, sat) && work(a, sat)
+          ? "Aynı gün başlarsanız 20. iş günü " + show(calendar(a, sat)) + "."
+          : "Belgeleri en geç " + show(minus(a, 20)) + " tarihinde yükleyin.",
+        ...advice(a, b),
+      ].join("\n") + source
+    );
+  }
+  if (
+    dates.length === 1 &&
+    /tatil mi|calisilir mi|sayilir mi|is gunu mu/.test(key)
+  ) {
+    const d = dates[0],
+      n = windows[+d.slice(0, 4)] ? work(d, false) : -1;
+    if (n < 0) return "";
+    return (
+      show(d) +
+      " " +
+      weekday(d) +
+      (n === 1
+        ? ". Takvimde iş günü olarak sayılır."
+        : n
+          ? ". Yarım iş günü sayılır."
+          : ". Staj süresine sayılmaz.") +
+      source
+    );
+  }
+  if (
+    dates.length === 1 &&
+    /basla|bit|son (?:gun|basvuru|tarih)|en gec|kac gun|uygun|olur mu/.test(key)
+  )
+    return plan(dates[0], sat) + source;
+  if (
+    /hangi (?:tarih|gun|ay)|tarih aralig|(?:staj )?(?:donemi|takvimi) (?:ne zaman|nedir)|tarihler(?:i)? ne|ne zaman staj yap/.test(
+      key,
+    ) &&
+    /staj|yaz/.test(key) &&
+    !/basvur|teslim|yukle|defter|sicil|erken/.test(key)
+  )
+    return span(year) + " Süre 20 iş günüdür." + source;
+  return "";
+}
+export type Status = {
+  company: string;
+  status: Stage;
+  start: string;
+  end: string;
+  received: number;
+};
+export const asksStatus = (text: string) => {
+  const key = clean(text);
+  return (
+    /(?:staj\w*|basvuru\w*|evrak\w*|belge\w*|defter\w*) (?:ne (?:oldu|durumda|asamada|alemde)|onaylandi mi|kabul (?:edildi|oldu) mu|tamam mi|incelendi mi|hangi asamada|sonuclandi mi)/.test(
+      key,
+    ) || /(?:basvuru|staj)\w* (?:durumu|son durumu)(?: ne\w*)?$/.test(key)
+  );
+};
+export function statusAnswer(rows: Status[]) {
+  if (!rows.length)
+    return "Kayıtlı bir başvurunuz yok. Panelden “Yeni başvuru” ile başlayabilirsiniz. · Başvuru kaydınız";
+  return (
+    rows
+      .slice(0, 3)
+      .map(
+        (r) =>
+          r.company +
+          " (" +
+          show(r.start) +
+          " – " +
+          show(r.end) +
+          ")\nDurum: " +
+          stages[r.status] +
+          ".\n" +
+          (r.status === "accepted" && r.received
+            ? "Sicil fişin alındı. Komisyonun son onayını bekle."
+            : guidance[r.status]),
+      )
+      .join("\n\n") + " · Başvuru kaydınız"
+  );
+}
+// Yönerge ve el kitabından, denetim kurallarının kapsamadığı konular.
+const facts: [RegExp, string, string][] = [
+  [
+    /pazartesi/,
+    "Olağanüstü bir durum yoksa staj pazartesi günü başlamalıdır.",
+    "Staj el kitabı",
+  ],
+  [
+    /yaz okul|yaz ogretim/,
+    "Yaz okulundan ders alan öğrenci, yaz okulu dersleri ve sınavları sürerken staj yapamaz. Ders almıyorsanız yaz okulu tarihleri sizi etkilemez.",
+    "Staj yönergesi md. 6",
+  ],
+  [
+    /kac (?:tane |adet )?staj|toplam (?:kac|staj)|kac kez staj|ikinci staj|2 staj/,
+    "Bölümde 20’şer iş günlük iki zorunlu staj vardır, toplam 40 iş günü. Birincisi için 2. sınıfın, ikincisi için 3. sınıfın yazı önerilir. Her staj için ayrı kabul formu doldurulur.",
+    "Staj el kitabı",
+  ],
+  [
+    /gonullu/,
+    "Bölümde gönüllü staj olanağı yoktur. Yalnız zorunlu staj yapılır.",
+    "Staj el kitabı",
+  ],
+  [
+    /defter.*(?:en gec|son tarih|son gun|kac (?:ay|gun) icinde|teslim suresi)/,
+    "Defteri staj bitiş tarihinden sonraki gün yükleyebilirsiniz. El kitabı en geç iki ay, fakülte yönergesi ise stajı izleyen yarıyılın ilk 30 günü içinde teslim ister. Güvenli olan, hangisi erkense ona uymaktır.",
+    "Staj el kitabı, Staj yönergesi md. 7",
+  ],
+  [
+    /defter.*(?:kac sayfa|sayfa sayisi|her gun)/,
+    "Her staj günü için en az bir sayfa doldurulur. Her sayfayı işyeri sorumlusu imzalar ve kaşeler.",
+    "Staj el kitabı",
+  ],
+  [
+    /defter.*(?:punto|yazi tipi|font)/,
+    "Defter 12 punto Arial, Calibri, Tahoma veya Times New Roman ile yazılır. Fotoğraf, ekran görüntüsü ve kod eklenebilir.",
+    "Staj el kitabı",
+  ],
+  [
+    /vlog|video/,
+    "El kitabı en az 10 dakikalık bir staj videosu ister. Stajın başından, ortasından ve sonundan, izin verilen bölümlerde çekilir. Bağlantısı ve kare kodu defterin son sayfasına eklenir.",
+    "Staj el kitabı",
+  ],
+  [
+    /(?:yurt ?disi|erasmus).*(?:sigorta|sgk)|(?:sigorta|sgk).*yurt ?disi/,
+    "Yurt dışı stajında fakülte SGK girişi yapmaz, bölüm onayı yeterlidir. Sigortayı kendiniz yaptırırsınız.",
+    "Staj el kitabı, EK-1",
+  ],
+  [
+    /yurt ?disi/,
+    "Yurt dışında staj yapabilirsiniz. Süre ve onay kuralları yurt içiyle aynıdır, EK-1’deki yurt dışı alanına E yazılır. Fakülte sigorta yaptırmaz.",
+    "Staj yönergesi md. 5",
+  ],
+  [
+    /(?:muhendis|sorumlu).*(?:yok|olmayan|sart|zorunlu|gerek)|hangi (?:firma|sirket|isyeri|is yeri)|nerede staj|staj yeri (?:nasil|sart)/,
+    "İşyerinde yazılım veya donanım alanında bilgisayar mühendisliği faaliyeti yürütülmeli ve bilgisayar/yazılım mühendisi ya da bu alanda çalışan sorumlu bir mühendis bulunmalıdır. Uygunluğa staj komisyonu karar verir.",
+    "Staj el kitabı",
+  ],
+  [
+    /mezun|okul uza|dersim kalmadi/,
+    "Bütün derslerini geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir. Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
+    "Staj el kitabı",
+  ],
+  [
+    /donem ici.*(?:kac gun|yap|sart)/,
+    "Dönem içinde haftada en az üç gün staj yapılabilir. O günlerde devam zorunlu dersiniz olmamalıdır. Bu stajda EK-1A kullanılır.",
+    "Staj el kitabı",
+  ],
+  [
+    /vazgec|iptal|tarih\w* degis/,
+    "Tarih değişikliği veya vazgeçme halinde en az 5 gün önceden dilekçeyle fakülteye bilgi verin: mfstaj@balikesir.edu.tr.",
+    "EK-1, öğrencinin onayı",
+  ],
+  [
+    /itiraz.*(?:sonuc|degerlendirme)|degerlendirme\w*.*itiraz/,
+    "Staj değerlendirme sonucuna, ilan tarihinden itibaren beş iş günü içinde bölüm başkanlığına dilekçeyle itiraz edilir.",
+    "Staj yönergesi md. 7",
+  ],
+];
+export function factAnswer(text: string) {
+  const key = clean(text);
+  const hit = facts.find(([re]) => re.test(key));
+  return hit ? hit[1] + " · " + hit[2] : "";
+}

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Question, type View } from "../lib/shared";
+import { similar } from "../lib/similar";
 import { documentURL, documentParts } from "../lib/catalog";
 export function Documents({ text }: { text: string }) {
   return (
@@ -34,6 +35,7 @@ const states: Record<string, string> = {
   corrected: "Komisyon düzeltti",
   answered: "Komisyon yanıtladı",
   outside: "Kapsam dışı",
+  system: "Başvuru kaydından",
 };
 function time(utc: string) {
   if (!utc) return "";
@@ -88,16 +90,21 @@ function Review({
   q,
   change,
   disabled,
+  others,
 }: {
   q: Question;
+  others: Question[];
   change: Change;
   disabled: boolean;
 }) {
   const [editing, edit] = useState(false),
-    [shared, share] = useState(!!q.shared);
+    [shared, share] = useState(!!q.shared),
+    [also, include] = useState<number[]>([]);
   async function act(action: string, data = new FormData()) {
     data.set("version", String(q.version));
     if (shared) data.set("shared", "on");
+    if (action !== "wrong")
+      also.forEach((id) => data.append("also", String(id)));
     if (await change(action, q.id, data)) edit(false);
   }
   return (
@@ -110,6 +117,42 @@ function Review({
         />{" "}
         Genel yanıtı benzer sorularda kullan
       </label>
+      {!!others.length && (
+        <fieldset className="similar">
+          <legend>
+            Benzer {others.length} soru bekliyor. Aynı yanıtı onlara da gönder:
+          </legend>
+          {others.map((o) => (
+            <label key={o.id}>
+              <input
+                type="checkbox"
+                checked={also.includes(o.id)}
+                onChange={(e) =>
+                  include(
+                    e.target.checked
+                      ? [...also, o.id]
+                      : also.filter((i) => i !== o.id),
+                  )
+                }
+              />{" "}
+              {o.question} <small>{o.student}</small>
+            </label>
+          ))}
+          {others.length > 1 && (
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                include(
+                  also.length === others.length ? [] : others.map((o) => o.id),
+                )
+              }
+            >
+              {also.length === others.length ? "Seçimi kaldır" : "Hepsini seç"}
+            </button>
+          )}
+        </fieldset>
+      )}
       <div className="row">
         {!!q.answer && !q.verified && (
           <button disabled={disabled} onClick={() => act("confirm")}>
@@ -186,7 +229,8 @@ export function Conversation({
     else grouped.set(q.thread, [q]);
   }
   const recent = Array.from(grouped.values(), (items) => items[0]);
-  const waiting = (q: Question) => !q.verified && q.status !== "outside";
+  const waiting = (q: Question) =>
+    !q.verified && !["outside", "system"].includes(q.status);
   const threads = recent.filter((t) =>
     grouped
       .get(t.thread)!
@@ -408,6 +452,18 @@ export function Conversation({
               <Review
                 key={q.version}
                 q={q}
+                others={
+                  q.verified || ["outside", "system"].includes(q.status)
+                    ? []
+                    : v.questions
+                        .filter(
+                          (o) =>
+                            o.id !== q.id &&
+                            waiting(o) &&
+                            similar(o.question, q.question),
+                        )
+                        .slice(0, 20)
+                }
                 change={change}
                 disabled={loading}
               />

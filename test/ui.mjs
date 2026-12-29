@@ -25,8 +25,8 @@ try {
   await page.locator("input[name=email]").fill("hoca@example.test");
   await page.locator("input[name=password]").fill("Demo-hoca");
   await page.locator("form button").first().click();
-  await page.getByText("Onaylıları seç").waitFor({ timeout: 9000 });
-  await page.getByText("Bağımsız denetim", { exact: false }).first().click();
+  await page.getByLabel("Onaylıları seç").waitFor({ timeout: 9000 });
+  await page.locator(".recordToggle[aria-expanded]").first().click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "docs/komisyon.png" });
   console.log("Mobil, masaüstü, öğrenci ve komisyon ekranları doğrulandı.");

@@ -11,7 +11,16 @@ import { type RecordRow, type Stage } from "../../lib/shared";
 
 import { inspect, notebook, readDiary } from "../../lib/vision";
 import { ids, compare, parseDate } from "../../lib/rules";
-import { chatReply, review, chatModel } from "../../lib/chat";
+import {
+  chatReply,
+  review,
+  reviewSimilar,
+  importArchive,
+  chatModel,
+} from "../../lib/chat";
+import { pushKey, trustedEndpoint } from "../../lib/push";
+import { checkEk3, officeSheet, readEk3, readSheet } from "../../lib/ek3";
+import { plain } from "../../lib/form";
 import { flush, smtp, telegram } from "../../lib/services";
 import { PDFDocument } from "pdf-lib";
 import { after } from "next/server";
@@ -78,6 +87,27 @@ export async function GET(req: NextRequest) {
     });
   }
   if (q.has("sample")) {
+    const scanned = (
+      {
+        tarama: "taranmis-ek-1.pdf",
+        imzasiz: "imzasiz-ek-1.pdf",
+        ek3: "ornek-ek-3.xlsx",
+      } as Record<string, string>
+    )[q.get("sample")!];
+    if (scanned)
+      return new Response(
+        new Uint8Array(
+          await readDocument(
+            path.join(process.cwd(), "belgeler", "ornek", scanned),
+          ),
+        ),
+        {
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": 'attachment; filename="' + scanned + '"',
+          },
+        },
+      );
     const i = Number(q.get("sample")),
       file = (await samples)[i];
     return file
@@ -144,24 +174,28 @@ export async function GET(req: NextRequest) {
       : fail("Belge bulunamadı.", 404);
   }
   if (q.has("export") && u.admin === 1) {
-    const rows = all(
-      select + "WHERE status=?",
-      q.get("export") === "done" ? "done" : "approved",
-    ) as unknown as RecordRow[];
+    const done = q.get("export") === "done";
     const ids = q.get("ids")?.split(",").map(Number);
+    const rows = (
+      all(
+        select + "WHERE status=?",
+        done ? "done" : "approved",
+      ) as unknown as RecordRow[]
+    ).filter((r) => !ids || ids.includes(r.id));
     return download(
-      spreadsheet(ids ? rows.filter((r) => ids.includes(r.id)) : rows),
+      done ? spreadsheet(rows) : officeFile(rows),
       "xlsx",
-      "staj",
+      done ? "danisman-tablosu" : "staj-burosu-ek-3",
     );
   }
+  const research = !!one("SELECT research FROM settings")?.research;
   const rows = all(
     select + "WHERE ? OR owner=? ORDER BY apps.id DESC",
     u.admin,
     u.id,
   ).map((r) => {
     const files = all(
-      "SELECT id,kind,ext FROM files WHERE app=? AND (?=1 OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
+      "SELECT id,kind,ext,created FROM files WHERE app=? AND (?=1 OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
       r.id,
       u.admin,
       u.admin,
@@ -171,7 +205,8 @@ export async function GET(req: NextRequest) {
     const report = r.report ? JSON.parse(String(r.report)) : null;
     const votes = u.admin ? all("SELECT * FROM votes WHERE file=?", file) : [];
     const voted = votes.some((v) => v.judge === u.id);
-    const blind = u.admin && !voted;
+    // Kör değerlendirme yalnız araştırma modunda başkana da uygulanır.
+    const blind = u.admin && !voted && (u.admin === 2 || research);
     const comparison =
       votes.length === 2 && report && !report.excluded
         ? compare(
@@ -198,6 +233,20 @@ export async function GET(req: NextRequest) {
       file,
       voted,
       comparison,
+      audit:
+        report && !blind
+          ? {
+              fail: report.checks.filter(
+                (c: { status: string }) => c.status === "FAIL",
+              ).length,
+              unsure: report.checks.filter(
+                (c: { status: string }) => c.status === "UNCERTAIN",
+              ).length,
+              overall: report.overall,
+              excluded: report.excluded,
+            }
+          : undefined,
+      ek3: blind ? undefined : report?.ek3,
       history: JSON.stringify(history),
       summary:
         u.admin === 1
@@ -219,6 +268,8 @@ export async function GET(req: NextRequest) {
       versions,
       chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
       pref,
+      research,
+      pushKey: u.admin === 2 ? undefined : pushKey(),
       mail: !!(process.env.SMTP_URL && process.env.MAIL_FROM),
       bot: !!process.env.TELEGRAM_BOT_TOKEN,
       today: today(),
@@ -226,7 +277,7 @@ export async function GET(req: NextRequest) {
       rows,
       address: office ? one("SELECT address FROM settings")?.address : "",
       questions: all(
-        `SELECT q.*,u.name AS student,u.no AS studentNo FROM questions q JOIN users u ON q.owner=u.id WHERE ? OR q.owner=? ORDER BY q.id DESC`,
+        `SELECT q.*,u.name AS student,u.no AS studentNo FROM questions q JOIN users u ON q.owner=u.id WHERE ? OR q.owner=? ORDER BY q.id DESC LIMIT 2000`,
         Number(office),
         u.id,
       ),
@@ -243,6 +294,17 @@ export async function GET(req: NextRequest) {
         ),
     },
     { headers: { "Cache-Control": "no-store" } },
+  );
+}
+function officeFile(rows: RecordRow[]) {
+  return officeSheet(
+    rows.map((r) => {
+      const f = one(
+        "SELECT data FROM files WHERE app=? AND kind='Excel' ORDER BY id DESC LIMIT 1",
+        r.id,
+      );
+      return { ...r, ek3: f ? readEk3(f.data as Uint8Array) : null };
+    }),
   );
 }
 async function readFile(form: FormData, kind: string) {
@@ -286,6 +348,57 @@ function save(id: number, f: Awaited<ReturnType<typeof readFile>>) {
     f.ext,
     f.data,
   );
+}
+// CSV, XLSX veya JSON arşivinden soru-cevap çiftlerini alır.
+async function archiveRows(file: File): Promise<[string, string][]> {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const isQ = (s: string) => /^(soru|question)/.test(plain(s.trim()));
+  const isA = (s: string) => /^(cevap|yanit|answer)/.test(plain(s.trim()));
+  if (/\.json$/i.test(file.name)) {
+    const list = JSON.parse(new TextDecoder().decode(data));
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((x): [string, string][] => {
+      const keys = Object.keys(x ?? {});
+      const q = keys.find(isQ),
+        a = keys.find(isA);
+      return q && a ? [[String(x[q] ?? ""), String(x[a] ?? "")]] : [];
+    });
+  }
+  let rows: string[][];
+  if (/\.xlsx$/i.test(file.name)) rows = readSheet(data);
+  else {
+    let text = new TextDecoder("utf-8").decode(data);
+    if (text.includes("\uFFFD"))
+      text = new TextDecoder("windows-1254").decode(data);
+    text = text.replace(/^\uFEFF/, "");
+    const first = text.split("\n", 1)[0];
+    const mark = [";", "\t", ","].reduce((a, b) =>
+      first.split(b).length > first.split(a).length ? b : a,
+    );
+    rows = [[]];
+    let cell = "",
+      quoted = false;
+    for (let i = 0; i <= text.length; i++) {
+      const c = text[i];
+      if (quoted && c !== undefined) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') {
+          cell += c;
+          i++;
+        } else quoted = false;
+      } else if (c === '"' && !cell) quoted = true;
+      else if (c === mark || c === "\n" || c === undefined) {
+        rows.at(-1)!.push(cell.trim());
+        cell = "";
+        if (c === "\n") rows.push([]);
+      } else cell += c;
+    }
+  }
+  const head = rows.findIndex((r) => r.some(isQ) && r.some(isA));
+  if (head < 0) return [];
+  const q = rows[head].findIndex(isQ),
+    a = rows[head].findIndex(isA);
+  return rows.slice(head + 1).map((r) => [r[q] || "", r[a] || ""]);
 }
 export async function POST(req: NextRequest) {
   if (req.headers.get("x-staj") !== "1") return fail();
@@ -367,6 +480,12 @@ export async function POST(req: NextRequest) {
       success.cookies.delete("staj");
       return success;
     }
+    if (
+      action === "vote" &&
+      u.admin === 1 &&
+      !one("SELECT research FROM settings")?.research
+    )
+      return fail("Bağımsız değerlendirme için araştırma modunu açın.");
     if (action === "vote" && u.admin) {
       const row = one(
         "SELECT id FROM files WHERE app=? AND kind='Form' ORDER BY id DESC",
@@ -405,7 +524,7 @@ export async function POST(req: NextRequest) {
     }
     if (action === "pref") {
       const channel = z
-        .enum(["WEB", "EMAIL", "TELEGRAM"])
+        .enum(["WEB", "EMAIL", "TELEGRAM", "PUSH"])
         .parse(get("channel"));
       const email = channel === "EMAIL" ? z.email().parse(get("email")) : "";
       if (
@@ -413,6 +532,23 @@ export async function POST(req: NextRequest) {
         (channel === "TELEGRAM" && !process.env.TELEGRAM_BOT_TOKEN)
       )
         return fail("Bu kanal için sunucu ayarı eksik.");
+      if (channel === "PUSH") {
+        const subscription = z
+          .object({
+            endpoint: z.string().max(1000).refine(trustedEndpoint),
+            keys: z.object({
+              p256dh: z.string().max(200),
+              auth: z.string().max(100),
+            }),
+          })
+          .parse(JSON.parse(get("subscription")));
+        run(
+          "INSERT OR REPLACE INTO devices VALUES(?,?,?)",
+          subscription.endpoint,
+          u.id,
+          JSON.stringify(subscription),
+        );
+      }
       const code =
         channel === "TELEGRAM" ? randomBytes(12).toString("hex") : null;
       run(
@@ -492,6 +628,17 @@ export async function POST(req: NextRequest) {
           (/^(e|evet|h|hayır)$/i.test(result.readPaid || "") &&
             Number(/^e/i.test(result.readPaid || "")) !== paid));
 
+      const account = String(
+        one("SELECT no FROM users WHERE id=?", u.id)?.no || "",
+      );
+      const otherStudent =
+        "readNo" in result &&
+        /^\d{12}$/.test(result.readNo || "") &&
+        result.readNo !== account;
+      const table = get("demo")
+        ? []
+        : checkEk3(readEk3(docs[1].data), { no: account, start, end, paid });
+      Object.assign(result, { ek3: table });
       return atomic(() => {
         let app = id;
         if (id) {
@@ -520,12 +667,20 @@ export async function POST(req: NextRequest) {
         hashes.forEach((h) => run("INSERT INTO images VALUES(?,?)", app, h));
         advance(
           app,
-          result.overall === "FAIL" || result.excluded || mismatch
+          result.overall === "FAIL" ||
+            result.excluded ||
+            mismatch ||
+            otherStudent ||
+            table.length
             ? "error"
             : "review",
           (mismatch
-            ? "Beyan ile form tarih veya ücret bilgileri farklı. "
+            ? "Başvuruda girdiğin tarih veya ücret bilgisi formdakinden farklı. "
             : "") +
+            (otherStudent
+              ? "Formdaki öğrenci numarası hesabındaki numarayla aynı değil. "
+              : "") +
+            table.map((t) => t + " ").join("") +
             result.checks
               .map((c) => c.message_to_student)
               .filter(Boolean)
@@ -537,6 +692,27 @@ export async function POST(req: NextRequest) {
     if (u.admin && action === "address") {
       run("UPDATE settings SET address=?", z.email().parse(get("address")));
       return success;
+    }
+    if (u.admin === 1 && action === "research") {
+      run("UPDATE settings SET research=?", Number(get("on") === "on"));
+      return success;
+    }
+    if (u.admin === 1 && action === "importQA") {
+      const file = form.get("Arşiv");
+      if (!(file instanceof File) || !file.size || file.size > 5_000_000)
+        return fail("En çok 5 MB’lık bir XLSX, CSV veya JSON dosyası seçin.");
+      const pairs = await archiveRows(file);
+      if (!pairs.length)
+        return fail("Dosyada “soru” ve “cevap” sütunları bulunamadı.");
+      const result = importArchive(pairs);
+      return NextResponse.json({
+        ok: true,
+        message:
+          result.added +
+          " yeni soru-cevap eklendi, " +
+          result.changed +
+          " kayıt güncellendi. Asistan artık bunları kaynak olarak kullanıyor.",
+      });
     }
     if (u.admin && action === "sendOffice") {
       const selected = [...new Set(form.getAll("selected").map(Number))];
@@ -565,10 +741,16 @@ export async function POST(req: NextRequest) {
         const receipt = await smtp().sendMail({
           from: process.env.MAIL_FROM,
           to: address,
-          subject: "Staj başvuruları",
-          text: "Onaylı kayıtlar ektedir.",
+          subject: "Yaz stajı sigorta girişleri · " + rows.length + " öğrenci",
+          text:
+            "Merhaba,\n\nStaj başvurusu komisyonca onaylanan " +
+            rows.length +
+            " öğrencinin bilgileri EK-3 düzeninde ektedir. Sigorta işlemlerinin yapılmasını rica ederiz.\n\nBilgisayar Mühendisliği Staj Komisyonu",
           attachments: [
-            { filename: "staj.xlsx", content: Buffer.from(spreadsheet(rows)) },
+            {
+              filename: "staj-burosu-ek-3.xlsx",
+              content: Buffer.from(officeFile(rows)),
+            },
           ],
         });
         if (!receipt.accepted.length) throw Error();
@@ -602,9 +784,11 @@ export async function POST(req: NextRequest) {
       u.admin === 1 &&
       ["answer", "confirm", "wrong", "edit"].includes(action)
     ) {
-      return review(id, action, note, get("shared") === "on", get("version"))
-        ? success
-        : fail("Yanıtı kontrol edin. Değişmiş bir kaydı tekrar açın.");
+      if (!review(id, action, note, get("shared") === "on", get("version")))
+        return fail("Yanıtı kontrol edin. Değişmiş bir kaydı tekrar açın.");
+      if (action !== "wrong")
+        reviewSimilar(id, form.getAll("also").map(Number), note);
+      return success;
     }
     if (["summarize", "diary"].includes(action) && u.admin === 1) {
       const f = one(
@@ -733,10 +917,15 @@ export async function POST(req: NextRequest) {
           run("UPDATE apps SET received=1 WHERE id=?", id);
           return move(r.status as Stage, "Mühürlü sicil zarfı teslim alındı.");
         }
-        if (action === "Sicil" && doc && r.received) {
-          save(id, doc);
-          return success;
-        }
+      }
+      if (
+        action === "Sicil" &&
+        doc &&
+        r.received &&
+        is("book", "accepted", "redo", "active", "finalized", "done")
+      ) {
+        save(id, doc);
+        return success;
       }
       if (is("book") && action === "accept") return move("accepted");
       if (

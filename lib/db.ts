@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { randomBytes, scryptSync } from "node:crypto";
 import { samples, simulate } from "./documents";
+import { officeSheet } from "./ek3";
 import { stages, type Stage } from "./shared";
 export const db = new DatabaseSync(process.env.STAJ_DB || "staj.sqlite");
 export const run = (sql: string, ...args: SQLInputValue[]) =>
@@ -22,6 +23,8 @@ export function atomic<T>(fn: () => T) {
 }
 db.exec(`
 CREATE TABLE IF NOT EXISTS originals(app INTEGER PRIMARY KEY, reason TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vapid(id INTEGER PRIMARY KEY,public TEXT,secret TEXT);
+CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,owner INTEGER,subscription TEXT);
 CREATE TABLE IF NOT EXISTS advisor(token TEXT PRIMARY KEY,expires INTEGER);
 CREATE TABLE IF NOT EXISTS votes(file INTEGER,judge INTEGER,answers TEXT,PRIMARY KEY(file,judge));
 CREATE TABLE IF NOT EXISTS images(app INTEGER,hash TEXT);
@@ -41,7 +44,7 @@ CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,address TEXT);
 CREATE TRIGGER IF NOT EXISTS queue AFTER INSERT ON notes BEGIN
  INSERT INTO outbox(note,channel,state) SELECT NEW.id,channel,'pending' FROM preferences WHERE owner=NEW.owner AND channel!='WEB';
 END;
-INSERT OR IGNORE INTO settings VALUES(1,'buro@example.test');`);
+INSERT OR IGNORE INTO settings(id,address) VALUES(1,'buro@example.test');`);
 atomic(() => {
   const noteFields = new Set(
     all("PRAGMA table_info(notes)").map((x) => x.name),
@@ -49,6 +52,15 @@ atomic(() => {
   for (const field of ["created", "seen", "thread"])
     if (!noteFields.has(field))
       db.exec("ALTER TABLE notes ADD COLUMN " + field + " TEXT");
+  if (!all("PRAGMA table_info(files)").some((x) => x.name === "created")) {
+    db.exec("ALTER TABLE files ADD COLUMN created TEXT");
+    db.exec("CREATE INDEX IF NOT EXISTS files_by_app ON files(app,kind,id)");
+  }
+  if (!all("PRAGMA table_info(settings)").some((x) => x.name === "research"))
+    db.exec("ALTER TABLE settings ADD COLUMN research INTEGER DEFAULT 0");
+  db.exec(`CREATE TRIGGER IF NOT EXISTS stamp_file AFTER INSERT ON files WHEN NEW.created IS NULL BEGIN
+    UPDATE files SET created=CURRENT_TIMESTAMP WHERE id=NEW.id;
+  END;`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS stamp_note AFTER INSERT ON notes BEGIN
     UPDATE notes SET created=CURRENT_TIMESTAMP WHERE id=NEW.id;
   END;
@@ -87,6 +99,14 @@ export function advance(id: number, status: Stage, note = "") {
     message,
     id,
   );
+}
+// Denetim basamakları tutan ama 1000000 ile başlayan kurgu numara.
+function syntheticId(i: number) {
+  const d = [...String(100000000 + i)].map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8],
+    even = d[1] + d[3] + d[5] + d[7];
+  d.push((((odd * 7 - even) % 10) + 10) % 10);
+  return d.join("") + (d.reduce((a, b) => a + b, 0) % 10);
 }
 export const ready = samples.then((files) =>
   atomic(() => {
@@ -146,7 +166,24 @@ export const ready = samples.then((files) =>
         i,
         "Excel",
         "xlsx",
-        files[8],
+        officeSheet([
+          {
+            name,
+            no: "202313709" + String(i).padStart(3, "0"),
+            start: "2026-08-03",
+            end: "2026-08-28",
+            company:
+              ["Atlas", "Pera", "Liman", "Ahenk"][i % 4] + " Yazılım " + i,
+            ek3: {
+              tc: syntheticId(i),
+              mobile: "0532 000 00 " + String(i).padStart(2, "0"),
+              birth: String(i).padStart(2, "0") + ".05.2004",
+              sat: "Değil",
+              mail: email,
+              workers: "50",
+            },
+          } as never,
+        ]),
       );
       run(
         "UPDATE apps SET report=? WHERE id=?",

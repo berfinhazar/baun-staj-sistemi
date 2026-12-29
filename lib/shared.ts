@@ -13,6 +13,25 @@ export const stages = {
   done: "Danışman notu bekleniyor",
 };
 export type Stage = keyof typeof stages;
+export const guidance: Record<Stage, string> = {
+  error:
+    "Denetim raporunu incele. Belgeyi düzeltip tekrar gönder veya hatalı bir tespit varsa itiraz et.",
+  review:
+    "Komisyon başvurunu inceliyor. Kararı bildirimlerinden takip edebilirsin.",
+  appeal: "İtirazın komisyona ulaştı. Değerlendirme sonucunu bekle.",
+  revise:
+    "Komisyonun düzeltme gerekçesini işlem geçmişinden oku ve belgelerini güncelle.",
+  approved: "Komisyon başvurunu onayladı. Staj bürosuna iletilmesini bekle.",
+  sent: "Başvurun staj bürosuna iletildi. Stajdan önce işe giriş bildirgeni kontrol et.",
+  active:
+    "Onay belgeni indir. Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
+  book: "Defterin inceleniyor. Sicil fişini mühürlü zarfta komisyona teslim ettiğinden emin ol.",
+  redo: "Komisyonun belirttiği sayfaları düzeltip defteri yeniden yükle.",
+  accepted: "Defterin kabul edildi. Sicil fişinin teslim durumunu kontrol et.",
+  finalized:
+    "Komisyon stajını onayladı. Danışman listesine aktarım bekleniyor.",
+  done: "Staj işlemlerin tamamlandı. Notunu OBS üzerinden takip edebilirsin.",
+};
 export type RecordRow = {
   id: number;
   owner: number;
@@ -29,6 +48,8 @@ export type RecordRow = {
   files: string;
   history: string;
   file: number;
+  audit?: { fail: number; unsure: number; overall: string; excluded: boolean };
+  ek3?: string[];
   voted: boolean;
   summary?: string;
   comparison: { id: number; result: string }[];
@@ -71,6 +92,8 @@ export type View = {
   }[];
   unread?: number;
   today: string;
+  research?: boolean;
+  pushKey?: string;
 };
 export const templates = [
   "Örnek başvuru",

@@ -10,9 +10,9 @@
 | 9–10 | Modelin çalışan sayısı ve mühendislik alanı değerlendirmesi |
 | 11–14 | E/H alanları, geçerli gün-ay-yıl ve kronoloji |
 | 15–18 | Yetkili unvanları, ad kısaltmaları, iletişim ve dahili numara |
-| 19, 20, 22 | Görsel işaret ve PDF içindeki görüntüler. Yinelenen görüntü veya çoklu nesne insan incelemesi gerektirir. |
+| 19, 20, 22 | Kutuda hiç iz yoksa yanlış. Taranmamış dijital belge yanlış. İz varsa ıslaklığa görsel model veya komisyon karar verir. |
 | 21 | İstanbul takvim günü ile teslim farkı. Öğrenci onayı teslimi geçemez. |
-| 25 | Modelin okuduğu beş başlık değeri geçerli iki tam sürümle karşılaştırılır. |
+| 25 | Formdan okunan beş başlık değeri geçerli iki tam sürümle karşılaştırılır. |
 | 26 | 20 iş günü, ders takvimi, tatiller ve cumartesi |
 
 ## Sentetik senaryolar
@@ -32,7 +32,11 @@ Eğitim modunda teslim 10 Temmuz 2026, normal aralık 3–28 Ağustos. Örnek me
 | 12 | Dönem içi, çalışma dışında |
 | 13 | 26 yanlış |
 
+Taranmış formlarda OCR’ın zayıf okuduğu alan öğrenciyi geri çevirmez. Madde belirsiz sayılır ve komisyona kalır.
+
 ## Komisyon deneyi
+
+Deney için Ayarlar’dan araştırma modu açılır. Kapalıyken başkan ön kontrol sonucunu görür ve oy vermez.
 
 Başkan ve ikinci üye aynı form sürümünü kendi hesaplarında açar. Her üye bütün maddeleri tek seferde kaydeder. Diğer oylar gösterilmez. İkinci oy geldiğinde uzlaşılan doğru ve yanlış maddeler sisteme göre karşılaştırılır. Görsel belirsizlikler ayrı sayılır. Herhangi bir doğru/yanlış iddiası için payda yalnız uzlaşılan ve sistemin karar verdiği maddelerdir. Belirsizlik oranı ayrıca raporlanmalıdır. Yeni belgeye eski oy taşınmaz. İdari karar ve araştırma oyları ayrı işlemlerdir.
 
