@@ -18,6 +18,15 @@ import { Planner } from "./Planner";
 import { Record as Row } from "./Record";
 import { Audit, FilesAndHistory, Findings, type FileRow } from "./Audit";
 import { Archive } from "./Archive";
+import {
+  Accounts,
+  ChangePassword,
+  MyData,
+  Notice,
+  Retention,
+  SignIn,
+  type Reply,
+} from "./Account";
 import { Guide, KeyDates } from "./Guide";
 import { Devices } from "./Devices";
 import { Plan } from "./Plan";
@@ -99,7 +108,8 @@ export default function Page() {
     [start, begin] = useState(""),
     [days, count] = useState(20);
   const admin = !!v.user?.admin,
-    member = v.user?.admin === 2;
+    member = v.user?.admin === 2 && !v.lead,
+    chair = v.user?.admin === 1;
   const [sat, saturday] = useState(false);
   const finish = calendar(start, sat, days);
   const [opened, open] = useState(0),
@@ -137,7 +147,11 @@ export default function Page() {
     flash("");
     window.scrollTo(0, 0);
   }
-  async function send(action: string, id = 0, data = new FormData()) {
+  async function send(
+    action: string,
+    id = 0,
+    data = new FormData(),
+  ): Promise<Reply> {
     if (busy) return;
     setActive(action);
     wait(true);
@@ -162,7 +176,7 @@ export default function Page() {
       const out = await res.json();
       if (out.error) {
         flash(out.error);
-        return;
+        return out;
       }
       if (action === "share") share(location.origin + "/danisman#" + out.token);
       else if (action === "revoke") share("");
@@ -176,9 +190,19 @@ export default function Page() {
 
         open(0);
       } else if (
-        ["login", "apply", "simulate", "sendOffice"].includes(action)
+        !out.verify &&
+        [
+          "login",
+          "register",
+          "setup",
+          "verify",
+          "reset",
+          "apply",
+          "simulate",
+          "sendOffice",
+        ].includes(action)
       ) {
-        if (action === "login" && afterLogin) {
+        if (tab === "Giriş" && afterLogin) {
           const fresh = await fetch("/api").then((r) => r.json());
           set(fresh);
           if (fresh.user?.admin === 0) apply();
@@ -188,13 +212,15 @@ export default function Page() {
         select("");
         setQuery("");
         when("");
-      } else if (!["seen", "seenAll"].includes(action))
-        flash(
-          action === "deleteRequest"
-            ? "Silme talebiniz iletildi."
-            : out.message || "İşlem kaydedildi.",
-        );
+      } else if (action === "deleteRequest" && !out.message) {
+        nav("Bilgi merkezi");
+        flash("Hesabınız ve verileriniz silindi.");
+      } else if (out.verify || action === "forgot")
+        flash("Kayıtlı adrese doğrulama kodu gönderildi.");
+      else if (!out.password && !["seen", "seenAll"].includes(action))
+        flash(out.message || "İşlem kaydedildi.");
       await refresh();
+      return out;
     } catch {
       flash("Bağlantı kurulamadı. Lütfen tekrar deneyin.");
     } finally {
@@ -226,7 +252,9 @@ export default function Page() {
   const rows = visibleRows.filter(
     (r) => !admin || member || !filter || r.status === filter,
   );
-  const approved = rows.filter((r) => r.status === "approved").map((r) => r.id);
+  const approved = rows
+    .filter((r) => r.status === "approved" && !r.abroad)
+    .map((r) => r.id);
   const file = (kind: string, r: RecordRow) => (
     <form className="uploadLine" onSubmit={submit(kind, r.id)}>
       {upload(kind)}
@@ -246,6 +274,7 @@ export default function Page() {
             <p className="meta">
               {date(r.start)} – {date(r.end)} ·{" "}
               {r.paid ? "Ücretli" : "Ücretsiz"}
+              {!!r.abroad && " · Yurt dışı"}
             </p>
           </div>
           <span>{stages[s]}</span>
@@ -255,7 +284,11 @@ export default function Page() {
           <b>Sonraki adım</b>
           {s === "accepted" && r.received
             ? "Sicil fişin alındı. Komisyonun son onayını bekle."
-            : guidance[s]}
+            : s === "approved" && r.abroad
+              ? "Komisyon başvurunu onayladı. İmzalı onay belgesi yüklenince bildirim alırsın. Yurt dışı stajında sigortanı kendin yaptırırsın."
+              : s === "active" && r.abroad
+                ? "Onay belgeni indir. Stajdan önce sigortanı yaptır. Staj bitiminden sonraki gün defterini tek PDF olarak yükle."
+                : guidance[s]}
           {s === "error" && <Findings r={r} />}
           {s === "redo" && (
             <p>
@@ -293,10 +326,48 @@ export default function Page() {
             ) : (
               <p>
                 Defter yükleme {date(r.end)} tarihinden sonraki gün açılır.
-                Başlamadan önce e-Devlet’te işe giriş bildirgeni kontrol et.
+                {!r.abroad &&
+                  "Başlamadan önce e-Devlet’te işe giriş bildirgeni kontrol et."}
               </p>
             ))}
         </div>
+        {["rejected", "objected"].includes(s) && r.outcome && (
+          <div className="warning">
+            <b>
+              {r.outcome.days
+                ? r.outcome.days +
+                  " iş günü kabul edildi, " +
+                  (20 - r.outcome.days) +
+                  " iş günü reddedildi"
+                : "Stajın tamamı reddedildi"}
+            </b>
+            <p>{r.outcome.reason}</p>
+            {r.outcome.objection && <p>İtirazın · {r.outcome.objection}</p>}
+            {r.outcome.answer && (
+              <p>İtiraz kabul edilmedi · {r.outcome.answer}</p>
+            )}
+            {s === "rejected" &&
+              !r.outcome.objected &&
+              (v.today <= r.outcome.due ? (
+                <form className="uploadLine" onSubmit={submit("object", r.id)}>
+                  <label>
+                    İtiraz gerekçen · son gün {date(r.outcome.due)}
+                    <input name="note" required maxLength={600} />
+                  </label>
+                  <button>İtiraz et</button>
+                  <small>
+                    Yönergeye göre itiraz dilekçesi bölüm başkanlığına verilir.
+                    Buradaki kayıt komisyonu haberdar eder, dilekçeni de ilet.
+                  </small>
+                </form>
+              ) : (
+                <p>İtiraz süresi {date(r.outcome.due)} tarihinde doldu.</p>
+              ))}
+            {s === "rejected" && (
+              <p>Kabul edilmeyen günler için yeni bir başvuru açman gerekir.</p>
+            )}
+          </div>
+        )}
         {r.originalRequest && (
           <div className="warning">
             <b>Belge aslı bekleniyor</b>
@@ -333,13 +404,13 @@ export default function Page() {
           <div className="row">
             {[
               "Bilgi merkezi",
-              ...(member
-                ? ["Panel"]
+              ...(member || v.user?.must
+                ? ["Panel", "Ayarlar"]
                 : v.user
                   ? [
                       "Panel",
                       ...(admin ? ["Arşiv"] : []),
-                      "Sorular",
+                      ...(!admin || chair ? ["Sorular"] : []),
                       "Bildirimler",
                       "Ayarlar",
                     ]
@@ -512,7 +583,7 @@ export default function Page() {
                         </small>
                         <Download size={17} />
                       </a>
-                      {admin && !member && (
+                      {chair && (
                         <details>
                           <summary>Şablon yönetimi</summary>
                           {versions.slice(1).map((x) => (
@@ -646,84 +717,26 @@ export default function Page() {
             </article>
             <details className="privacy">
               <summary>Veri işleme ve gizlilik</summary>
-              <p>
-                Bu eğitim ortamına yalnızca kurgu belge yükleyin. Başvuru, onay
-                zamanı ve belgeler bu sunucuda saklanır. Belgeler yerel OCR,
-                görüntü işleme ve kurum içi modelle denetlenir, bulut yapay zekâ
-                servisine gönderilmez. İkinci üye yalnız EK-1’i görür. E-posta,
-                Telegram ve telefon bildirimleri belge içeriği taşımaz. Büroya
-                gönderimde seçili kayıtlar EK-3 düzeninde Excel’e aktarılır.
-                Ayarlardan silme talebi oluşturabilirsiniz.
-              </p>
+              <Notice demo={v.demo} />
             </details>
           </>
         )}
         {tab === "Giriş" && (
-          <article className="narrow signIn">
-            <h2>Giriş yap</h2>
-            <p>Yerel demo · Yalnızca kurgu veri kullanın.</p>
-            <form onSubmit={submit("login")}>
-              <label>
-                E-posta
-                <input
-                  type="email"
-                  required
-                  autoComplete="username"
-                  name="email"
-                  defaultValue="ogrenci1@example.test"
-                />
-              </label>
-              <label>
-                Parola
-                <input
-                  required
-                  autoComplete="current-password"
-                  type="password"
-                  name="password"
-                />
-              </label>
-              <button>Giriş yap</button>
-            </form>
-            <p>Örnek hesap seçerek giriş bilgilerini doldurabilirsin.</p>
-            <div className="demoRoles">
-              {[
-                ["Öğrenci", "ogrenci1", "1"],
-                ["Komisyon başkanı", "hoca", "hoca"],
-                ["İkinci üye", "uye", "uye"],
-              ].map(([role, account, password]) => (
-                <button
-                  type="button"
-                  className="light"
-                  key={account}
-                  onClick={(e) => {
-                    const form = e.currentTarget
-                      .closest("article")!
-                      .querySelector("form")!;
-                    (
-                      form.elements.namedItem("email") as HTMLInputElement
-                    ).value = account + "@example.test";
-                    (
-                      form.elements.namedItem("password") as HTMLInputElement
-                    ).value = "Demo-" + password;
-                    form.querySelector("button")!.focus();
-                  }}
-                >
-                  {role}
-                </button>
-              ))}
-            </div>
-          </article>
+          <SignIn key={String(!!v.setup)} v={v} send={send} />
         )}
-        {tab === "Panel" && (
+        {!!v.user?.must && ["Panel", "Ayarlar"].includes(tab) && (
+          <ChangePassword must send={send} />
+        )}
+        {tab === "Panel" && !v.user?.must && (
           <>
             <div className="row between">
               <div className="dashboardTitle">
                 <small>
                   {v.user?.name} ·{" "}
-                  {member
-                    ? "Komisyon üyesi"
+                  {chair
+                    ? "Komisyon başkanı"
                     : admin
-                      ? "Komisyon başkanı"
+                      ? "Komisyon üyesi"
                       : "Öğrenci"}
                 </small>
                 <h2>
@@ -745,6 +758,7 @@ export default function Page() {
                     ["", "Tüm kayıtlar"],
                     ["review", "İnceleme"],
                     ["appeal", "İtiraz"],
+                    ["objected", "Sonuç itirazı"],
                     ["approved", "Onaylı"],
                     ["book", "Defter"],
                     ["finalized", "Aktarım"],
@@ -804,7 +818,7 @@ export default function Page() {
                   </label>
                 </div>
                 <div className="panels">
-                  <details>
+                  <details hidden={!chair}>
                     <summary>Danışman tablosu ve paylaşım bağlantısı</summary>
                     <p>
                       <a href="/api?export=done">Danışman tablosunu indir ↓</a>
@@ -842,7 +856,7 @@ export default function Page() {
               admin ? (
                 <div className="records">
                   <div className="recordHead listHead">
-                    {!member && (
+                    {chair && (
                       <input
                         type="checkbox"
                         aria-label="Onaylıları seç"
@@ -869,6 +883,7 @@ export default function Page() {
                       key={r.id}
                       r={r}
                       member={member}
+                      chair={chair}
                       research={!!v.research}
                       open={opened === r.id}
                       toggle={() => open(opened === r.id ? 0 : r.id)}
@@ -898,7 +913,9 @@ export default function Page() {
                       <small>
                         {v.mail
                           ? "Alıcı: " + v.address
-                          : "Demo modunda e-posta gönderilmez."}
+                          : v.demo
+                            ? "Demo modunda e-posta gönderilmez."
+                            : "E-posta kapalı. Excel’i büroya kendiniz iletin."}
                       </small>
                       <a href={"/api?export=approved&ids=" + ids.join(",")}>
                         <Download size={16} /> EK-3 Excel’i indir
@@ -912,7 +929,9 @@ export default function Page() {
                       >
                         {v.mail
                           ? "Staj bürosuna gönder"
-                          : "Büroya gönderimi simüle et"}
+                          : v.demo
+                            ? "Büroya gönderimi simüle et"
+                            : "Büroya ilettim, kaydet"}
                       </button>
                       <button className="light" onClick={() => choose([])}>
                         Vazgeç
@@ -973,16 +992,26 @@ export default function Page() {
                 />{" "}
                 Ücretli staj
               </label>
-              <h3>Gerekli belgeler · {paid ? 3 : 2}</h3>
               <label>
                 <input
-                  name="demo"
+                  name="abroad"
                   type="checkbox"
-                  checked={demo}
-                  onChange={(e) => setDemo(e.target.checked)}
+                  defaultChecked={!!edit?.abroad}
                 />{" "}
-                Eğitim senaryosu · örnek okuma ve sabit teslim tarihi
+                Yurt dışında yapacağım
               </label>
+              <h3>Gerekli belgeler · {paid ? 3 : 2}</h3>
+              {v.demo && (
+                <label>
+                  <input
+                    name="demo"
+                    type="checkbox"
+                    checked={demo}
+                    onChange={(e) => setDemo(e.target.checked)}
+                  />{" "}
+                  Eğitim senaryosu · örnek okuma ve sabit teslim tarihi
+                </label>
+              )}
               {demo ? (
                 <>
                   {" "}
@@ -1027,7 +1056,7 @@ export default function Page() {
                   </p>
                   {upload("Form")}
                   {upload("Excel")}
-                  <details>
+                  <details hidden={!v.demo}>
                     <summary>Denemek için sentetik belgeler</summary>
                     <p>
                       Öğrenci 1 hesabı, 05.07.2027 – 02.08.2027 tarihleri ve
@@ -1043,23 +1072,33 @@ export default function Page() {
                       <a download href="/api?sample=ek3">
                         Doldurulmuş EK-3 ↓
                       </a>
+                      <a download href="/api?sample=defter">
+                        Taranmış defter ↓
+                      </a>
+                      <a download href="/api?sample=sicil">
+                        Taranmış sicil fişi ↓
+                      </a>
                     </div>
                   </details>
                 </>
               )}
               {paid && upload("Ek-2")}
               <p>
-                Belgeler yerel demoda komisyon incelemesi için saklanır. Gerçek
-                veri yüklemeyin. Ayarlardan silme talebi iletebilirsiniz. Dosya
-                başına en çok 5 MB.
+                {v.demo && "Yalnızca kurgu belge yükleyin. "}
+                Belgeler bu sunucuda şifreli saklanır, yalnız komisyon görür.
+                Dosya başına en çok 5 MB.
               </p>
+              <details>
+                <summary>Aydınlatma metni</summary>
+                <Notice demo={v.demo} />
+              </details>
               <label>
-                <input name="read" required type="checkbox" /> Bilgilendirmeyi
-                okudum.
+                <input name="read" required type="checkbox" /> Aydınlatma
+                metnini okudum.
               </label>
               <label>
-                <input name="consent" required type="checkbox" /> Örnek
-                verilerin işlenmesine izin veriyorum.
+                <input name="consent" required type="checkbox" /> Bilgilerin
+                doğru, belgelerin bana ait olduğunu beyan ederim.
               </label>
               <button>Başvuruyu gönder</button>
             </form>
@@ -1076,14 +1115,17 @@ export default function Page() {
             }}
           />
         )}
-        {tab === "Ayarlar" && (
+        {tab === "Ayarlar" && !v.user?.must && (
           <div className="settings">
             <div className="dashboardTitle">
               <h2>Ayarlar</h2>
             </div>
-            <Devices v={v} send={send} submit={submit} />
-            {admin && (
+            {!member && <Devices v={v} send={send} submit={submit} />}
+            <ChangePassword must={false} send={send} />
+            {chair && (
               <>
+                <Accounts v={v} send={send} />
+                <Retention v={v} send={send} submit={submit} />
                 <article>
                   <h3>Staj bürosu</h3>
                   <p>
@@ -1096,7 +1138,11 @@ export default function Page() {
                         type="email"
                         required
                         name="address"
-                        defaultValue={v.address}
+                        defaultValue={
+                          v.address.endsWith(".test") && !v.demo
+                            ? ""
+                            : v.address
+                        }
                       />
                     </label>
                     <button>Kaydet</button>
@@ -1161,13 +1207,7 @@ export default function Page() {
                 </details>
               </article>
             )}
-            <article>
-              <h3>Verilerim</h3>
-              <p>Kayıtlarınızın silinmesi için komisyona talep gönderin.</p>
-              <button className="light" onClick={() => send("deleteRequest")}>
-                Veri silme talebi ilet
-              </button>
-            </article>
+            {!admin && <MyData v={v} send={send} />}
           </div>
         )}
         {tab === "Sorular" && v.user && !member && (
@@ -1179,11 +1219,11 @@ export default function Page() {
           />
         )}
         <footer>
-          BAÜN · Bilgisayar Mühendisliği &nbsp; / &nbsp; Eğitim prototipi.
-          Yalnızca örnek veri kullanın.
+          BAÜN · Bilgisayar Mühendisliği
+          {v.demo && " / Eğitim ortamı. Yalnızca örnek veri kullanın."}
         </footer>
       </main>
-      {!member && tab !== "Sorular" && (
+      {(!admin || chair) && !v.user?.must && tab !== "Sorular" && (
         <>
           <div hidden={!chat}>
             <Conversation

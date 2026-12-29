@@ -180,6 +180,8 @@ const place: Record<Stage, number> = {
   redo: 15,
   accepted: 16,
   finalized: 17,
+  rejected: 16,
+  objected: 16,
   done: 18,
 };
 export function Guide({ row }: { row?: RecordRow }) {

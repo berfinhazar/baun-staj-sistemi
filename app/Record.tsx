@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { bookNote } from "../lib/rules";
+import type { Slip } from "../lib/slip";
 import { stages, type RecordRow } from "../lib/shared";
 import {
   Audit,
@@ -13,6 +14,7 @@ const date = (v: string) => v.split("-").reverse().join(".");
 export function Record({
   r,
   member,
+  chair,
   research,
   open,
   toggle,
@@ -24,6 +26,7 @@ export function Record({
 }: {
   r: RecordRow;
   member: boolean;
+  chair: boolean;
   research: boolean;
   open: boolean;
   toggle: () => void;
@@ -38,6 +41,7 @@ export function Record({
 }) {
   const s = r.status;
   const files = JSON.parse(r.files) as FileRow[];
+  const slip = r.slip ? (JSON.parse(r.slip) as Slip) : null;
   const summary = r.summary ? JSON.parse(r.summary) : null;
   const button = (action: string, title: string, light = false) => (
     <button
@@ -79,11 +83,11 @@ export function Record({
   return (
     <article className="record" data-status={s} data-open={open}>
       <div className="recordHead">
-        {!member && (
+        {chair && (
           <input
             type="checkbox"
             aria-label={r.name + " başvurusunu seç"}
-            disabled={s !== "approved"}
+            disabled={s !== "approved" || !!r.abroad}
             checked={selected}
             onChange={(e) => select(e.target.checked)}
           />
@@ -101,7 +105,10 @@ export function Record({
           <div>{r.company}</div>
           <div>
             {date(r.start)} – {date(r.end)}
-            <small>{r.paid ? "Ücretli" : "Ücretsiz"}</small>
+            <small>
+              {r.paid ? "Ücretli" : "Ücretsiz"}
+              {!!r.abroad && " · Yurt dışı"}
+            </small>
           </div>
           <div>
             {a ? (
@@ -146,6 +153,16 @@ export function Record({
                   {n}
                 </p>
               ))}
+              {!r.verified && !["done", "finalized"].includes(s) && (
+                <p className="hint">
+                  Öğrencinin hesabı doğrulanmadı. Numarayı EK-1 ile
+                  karşılaştırın
+                  {chair
+                    ? ", ardından Ayarlar’daki Hesaplar’dan doğrulayın"
+                    : ""}
+                  .
+                </p>
+              )}
               <details>
                 <summary>Denetim raporu ve EK-1 önizleme · 25 madde</summary>
                 <Audit r={r} />
@@ -156,18 +173,66 @@ export function Record({
             <>
               {["review", "appeal"].includes(s) &&
                 decision("approve", "reject")}
-              {s === "approved" && (
+              {["rejected", "objected"].includes(s) && r.outcome && (
+                <section>
+                  <h4>
+                    {r.outcome.days
+                      ? r.outcome.days +
+                        " iş günü kabul, " +
+                        (20 - r.outcome.days) +
+                        " iş günü ret"
+                      : "Stajın tamamı reddedildi"}
+                  </h4>
+                  <p>{r.outcome.reason}</p>
+                  {r.outcome.objection && (
+                    <p>
+                      Öğrencinin itirazı ({date(r.outcome.objected!)}) ·{" "}
+                      {r.outcome.objection}
+                    </p>
+                  )}
+                  {r.outcome.answer && <p>Karar · {r.outcome.answer}</p>}
+                  {s === "rejected" && !r.outcome.objected && (
+                    <p className="hint">
+                      Öğrenci {date(r.outcome.due)} gününe kadar itiraz
+                      edebilir.
+                    </p>
+                  )}
+                  {s === "objected" && (
+                    <form
+                      className="uploadLine"
+                      onSubmit={(e) => {
+                        const by = (e.nativeEvent as SubmitEvent)
+                          .submitter as HTMLButtonElement;
+                        submit(by.value, r.id)(e);
+                      }}
+                    >
+                      <label>
+                        Kararın gerekçesi
+                        <input name="note" required />
+                      </label>
+                      <button value="objectionYes">İtirazı kabul et</button>
+                      <button value="objectionNo" className="light">
+                        İtirazı reddet
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {s === "approved" && !r.abroad && (
                 <p>
-                  Büroya göndermek için bu kaydı ve diğer onaylı kayıtları
-                  listeden seçin.
+                  {chair
+                    ? "Büroya göndermek için bu kaydı ve diğer onaylı kayıtları listeden seçin."
+                    : "Büroya gönderimi komisyon başkanı yapar."}
                 </p>
               )}
-              {s === "sent" && (
+              {(s === "sent" || (s === "approved" && !!r.abroad)) && (
                 <>
                   <h4>İmzalı onay belgesi</h4>
                   <p>
                     İmzaladığınız EK-1’i taratıp yükleyin. Öğrenciye bildirim
                     gider ve belgeyi firmasına gösterebilir.
+                    {!!r.abroad &&
+                      " Yurt dışı stajında SGK girişi yapılmaz, kayıt staj bürosuna gönderilmez."}
                   </p>
                   {file("Onay", r)}
                 </>
@@ -186,7 +251,7 @@ export function Record({
                     )}
                   </p>
                   <div className="row">
-                    {button("summarize", "Yapay zekâ özeti çıkar")}
+                    {button("summarize", "Özet çıkar")}
                     {button("diary", "Günlük kayıtlarını çıkar", true)}
                     <a
                       target="_blank"
@@ -199,8 +264,9 @@ export function Record({
                     </a>
                   </div>
                   <small>
-                    Özet kurum içi modelle üretilir. Günlük kayıtları, metin
-                    içeren PDF’ten modelsiz alınır.
+                    Özet kurum içi modelle üretilir, model kapalıysa sayfalardan
+                    alınır. Taranmış defter yerel OCR ile okunur ve bir dakikaya
+                    kadar sürebilir.
                   </small>
                   {summary && (
                     <div className="result">
@@ -239,9 +305,31 @@ export function Record({
                   {r.received ? (
                     <>
                       <p>
-                        Zarf elden alındı. Taramasını yüklerseniz arşivde kalır.
+                        Zarf elden alındı. Taramasını yüklerseniz notlar okunur
+                        ve belge arşivde kalır. Öğrenci görmez.
                       </p>
                       {file("Sicil", r)}
+                      {slip && (
+                        <div className="result">
+                          <b>{slip.source}</b>
+                          {!!slip.grades.length && (
+                            <dl className="grades">
+                              {slip.grades.map((g) => (
+                                <div key={g.name}>
+                                  <dt>{g.name}</dt>
+                                  <dd>
+                                    {g.value ? g.value + " · " : ""}
+                                    {g.label}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                          Kontrol notları ·{" "}
+                          {slip.flags.join(" ") ||
+                            "Numara ve tarihler başvuruyla aynı."}
+                        </div>
+                      )}
                     </>
                   ) : (
                     button("receive", "Mühürlü zarfı teslim aldım")
@@ -251,6 +339,35 @@ export function Record({
               {s === "accepted" &&
                 !!r.received &&
                 button("finalize", "Stajı onayla")}
+              {["book", "accepted"].includes(s) && (
+                <details>
+                  <summary>Stajı reddet veya bir bölümünü kabul et</summary>
+                  <form
+                    className="uploadLine"
+                    onSubmit={submit("refuse", r.id)}
+                  >
+                    <label className="short">
+                      Kabul edilen iş günü
+                      <input
+                        name="days"
+                        type="number"
+                        min={0}
+                        max={19}
+                        required
+                        defaultValue={0}
+                      />
+                    </label>
+                    <label>
+                      Gerekçe
+                      <input name="note" required />
+                    </label>
+                    <button className="danger">Kararı bildir</button>
+                  </form>
+                  <small>
+                    Öğrenci sonucu görür ve beş iş günü içinde itiraz edebilir.
+                  </small>
+                </details>
+              )}
               {s === "finalized" &&
                 button("transfer", "Danışman tablosuna aktar")}
               <div className="panels">
@@ -265,7 +382,7 @@ export function Record({
                     {button("originalReceived", "Belge aslını teslim aldım")}
                   </div>
                 ) : (
-                  !["done", "finalized"].includes(s) && (
+                  !["done", "finalized", "rejected"].includes(s) && (
                     <details>
                       <summary>Belge aslı iste</summary>
                       <form

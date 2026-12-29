@@ -1,4 +1,4 @@
-import { all, one, run, atomic } from "./db";
+import { all, one, run, atomic, tellOffice } from "./db";
 import {
   retrieve,
   asksForStart,
@@ -487,11 +487,7 @@ export async function chatReply(
       answer,
     );
     if (!answer)
-      run(
-        "INSERT INTO notes(owner,thread,message) VALUES(1,?,?)",
-        conversation,
-        "Yanıt bekleyen soru · " + q.slice(0, 100),
-      );
+      tellOffice("Yanıt bekleyen soru · " + q.slice(0, 100), conversation);
   });
   return { thread: conversation, answer: answer || pending };
 }

@@ -3,14 +3,26 @@ import { readFile as readDocument } from "node:fs/promises";
 import path from "node:path";
 import { catalog } from "../../lib/catalog";
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { all, one, run, atomic, advance, ready } from "../../lib/db";
+import {
+  all,
+  one,
+  run,
+  atomic,
+  advance,
+  ready,
+  demo,
+  setupCode,
+  tellOffice,
+} from "../../lib/db";
+import * as accounts from "../../lib/accounts";
+import * as privacy from "../../lib/privacy";
 import { samples, spreadsheet } from "../../lib/documents";
 import { type RecordRow, type Stage } from "../../lib/shared";
 
-import { inspect, notebook, readDiary } from "../../lib/vision";
-import { concerns, ids, compare, parseDate } from "../../lib/rules";
+import { inspect, readDiary, slip, summarize } from "../../lib/vision";
+import { appealDue, concerns, ids, compare, parseDate } from "../../lib/rules";
 import {
   chatReply,
   review,
@@ -30,10 +42,52 @@ const fail = (message = "İşlem bu aşamada yapılamaz.", status = 400) =>
 const select = "SELECT apps.*,name,no FROM apps JOIN users ON users.id=owner ";
 function user(req: NextRequest) {
   return one(
-    "SELECT users.id,name,admin FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
+    "SELECT users.id,name,no,email,admin,must,verified FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
     req.cookies.get("staj")?.value || "",
     Date.now(),
   );
+}
+const research = () => !!one("SELECT research FROM settings")?.research;
+// Araştırma modunda ikinci üye yalnız kör değerlendirme yapar, karar vermez.
+const decides = (u: { admin?: unknown }) =>
+  u.admin === 1 || (u.admin === 2 && !research());
+function signIn(req: NextRequest, uid: number, body: object = { ok: true }) {
+  const token = randomBytes(32).toString("hex");
+  run("INSERT INTO sessions VALUES(?,?,?)", token, uid, Date.now() + 28800000);
+  const res = NextResponse.json(body);
+  res.cookies.set("staj", token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure:
+      req.nextUrl.protocol === "https:" ||
+      req.headers.get("x-forwarded-proto") === "https",
+    path: "/",
+    maxAge: 28800,
+  });
+  return res;
+}
+// Danışman klasörü ayarlıysa tablo son durumla yeniden yazılır.
+function syncAdvisor(extra = 0) {
+  const folder = process.env.ADVISOR_SYNC_DIR?.trim();
+  if (!folder) return true;
+  const tmp = path.join(
+    folder,
+    ".staj-" + randomBytes(10).toString("hex") + ".tmp",
+  );
+  try {
+    const finished = all(
+      select + "WHERE status='done' OR apps.id=? ORDER BY apps.id",
+      extra,
+    ) as unknown as RecordRow[];
+    writeFileSync(tmp, spreadsheet(finished), { flag: "wx", mode: 0o600 });
+    renameSync(tmp, path.join(folder, "BAUN-Staj-Danisman.xlsx"));
+    return true;
+  } catch {
+    try {
+      unlinkSync(tmp);
+    } catch {}
+    return false;
+  }
 }
 const seen = (who: unknown, app: unknown, what: string) =>
   run(
@@ -99,6 +153,8 @@ export async function GET(req: NextRequest) {
         tarama: "taranmis-ek-1.pdf",
         imzasiz: "imzasiz-ek-1.pdf",
         ek3: "ornek-ek-3.xlsx",
+        defter: "ornek-defter.pdf",
+        sicil: "ornek-sicil.pdf",
       } as Record<string, string>
     )[q.get("sample")!];
     if (scanned)
@@ -163,16 +219,41 @@ export async function GET(req: NextRequest) {
       ? fail("Oturum açın.", 401)
       : NextResponse.json({
           versions,
+          demo,
+          setup: !!setupCode(),
+          mail: accounts.canMail(),
           today: today(),
           rows: [],
           notes: [],
           questions: [],
         });
+  // Geçici parolayla giren kişi önce kendi parolasını belirler.
+  if (u.must)
+    return q.size
+      ? fail("Önce parolanızı değiştirin.", 403)
+      : NextResponse.json({
+          versions,
+          demo,
+          today: today(),
+          user: u,
+          rows: [],
+          notes: [],
+          questions: [],
+        });
+  const lead = decides(u);
+  if (q.has("mydata") && !u.admin)
+    return new Response(new Uint8Array(privacy.exportUser(Number(u.id))), {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": 'attachment; filename="verilerim.zip"',
+        "Cache-Control": "private, no-store",
+      },
+    });
   if (q.has("file")) {
     const f = one(
-      "SELECT data,ext,kind,app FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (?=1 OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
+      "SELECT data,ext,kind,app FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (? OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
       Number(q.get("file")),
-      u.admin,
+      Number(lead),
       u.admin,
       u.id,
     );
@@ -186,7 +267,7 @@ export async function GET(req: NextRequest) {
     const ids = q.get("ids")?.split(",").map(Number);
     const rows = (
       all(
-        select + "WHERE status=?",
+        select + "WHERE status=?" + (done ? "" : " AND abroad=0"),
         done ? "done" : "approved",
       ) as unknown as RecordRow[]
     ).filter((r) => !ids || ids.includes(r.id));
@@ -197,16 +278,16 @@ export async function GET(req: NextRequest) {
       done ? "danisman-tablosu" : "staj-burosu-ek-3",
     );
   }
-  const research = !!one("SELECT research FROM settings")?.research;
+  const study = research();
   const rows = all(
     select + "WHERE ? OR owner=? ORDER BY apps.id DESC",
     u.admin,
     u.id,
   ).map((r) => {
     const files = all(
-      "SELECT id,kind,ext,created FROM files WHERE app=? AND (?=1 OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
+      "SELECT id,kind,ext,created FROM files WHERE app=? AND (? OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
       r.id,
-      u.admin,
+      Number(lead),
       u.admin,
       u.admin,
     );
@@ -214,8 +295,8 @@ export async function GET(req: NextRequest) {
     const report = r.report ? JSON.parse(String(r.report)) : null;
     const votes = u.admin ? all("SELECT * FROM votes WHERE file=?", file) : [];
     const voted = votes.some((v) => v.judge === u.id);
-    // Kör değerlendirme yalnız araştırma modunda başkana da uygulanır.
-    const blind = u.admin && !voted && (u.admin === 2 || research);
+    // Araştırma modunda iki üye de kararını kör verir.
+    const blind = u.admin && !voted && study;
     const comparison =
       votes.length === 2 && report && !report.excluded
         ? compare(
@@ -225,16 +306,21 @@ export async function GET(req: NextRequest) {
           )
         : [];
     const history =
-      blind || u.admin === 2
+      blind || (u.admin && !lead)
         ? []
         : all(
-            "SELECT at,message FROM events WHERE app=? ORDER BY id DESC",
+            "SELECT at,message" +
+              (u.admin
+                ? ",(SELECT name FROM users WHERE id=who AND admin>0) AS who"
+                : "") +
+              " FROM events WHERE app=? ORDER BY id DESC",
             r.id,
           );
+    const outcome = one("SELECT * FROM outcomes WHERE app=?", r.id);
     return {
       ...r,
       originalRequest:
-        u.admin === 2
+        u.admin && !lead
           ? undefined
           : one("SELECT reason FROM originals WHERE app=?", r.id)?.reason,
       report: blind ? "" : r.report,
@@ -258,23 +344,32 @@ export async function GET(req: NextRequest) {
       ek3: blind ? undefined : report?.ek3,
       concerns:
         !blind &&
-        u.admin === 1 &&
+        lead &&
         ["review", "appeal", "approved", "sent"].includes(String(r.status))
           ? concerns(
               r as unknown as RecordRow,
               all(
-                "SELECT start,end FROM apps WHERE owner=? AND id!=? AND status NOT IN ('error','revise')",
+                "SELECT start,end FROM apps WHERE owner=? AND id!=? AND status NOT IN ('error','revise','rejected')",
                 r.owner,
                 r.id,
               ) as { start: string; end: string }[],
               today(),
             )
           : undefined,
+      outcome:
+        outcome && (!u.admin || lead)
+          ? { ...outcome, due: appealDue(String(outcome.at).slice(0, 10)) }
+          : undefined,
+      slip: lead
+        ? one("SELECT summary FROM slips WHERE app=?", r.id)?.summary
+        : undefined,
+      verified: lead
+        ? one("SELECT verified FROM users WHERE id=?", r.owner)?.verified
+        : undefined,
       history: JSON.stringify(history),
-      summary:
-        u.admin === 1
-          ? one("SELECT summary FROM books WHERE app=?", r.id)?.summary
-          : null,
+      summary: lead
+        ? one("SELECT summary FROM books WHERE app=?", r.id)?.summary
+        : null,
     };
   });
   const pref = one(
@@ -291,16 +386,21 @@ export async function GET(req: NextRequest) {
       versions,
       chatModel: process.env.OPENAI_API_KEY?.trim() ? chatModel() : "",
       pref,
-      research,
-      pushKey: u.admin === 2 ? undefined : pushKey(),
-      mail: !!(process.env.SMTP_URL && process.env.MAIL_FROM),
+      research: study,
+      demo,
+      lead,
+      pushKey: pushKey(),
+      mail: accounts.canMail(),
+      erasure: one("SELECT at FROM erasures WHERE owner=?", u.id)?.at,
+      official: !u.admin && privacy.official(Number(u.id)),
+      ...(office ? officeView(Number(u.id)) : {}),
       bot: !!process.env.TELEGRAM_BOT_TOKEN,
       today: today(),
       user: u,
       rows,
       access: office
         ? all(
-            "SELECT at,who.name AS who,what,(SELECT s.name FROM apps JOIN users s ON s.id=owner WHERE apps.id=access.app) AS student FROM access JOIN users who ON who.id=access.who ORDER BY access.id DESC LIMIT 50",
+            "SELECT at,who.name AS who,what,(SELECT s.name FROM apps JOIN users s ON s.id=owner WHERE apps.id=access.app) AS student FROM access LEFT JOIN users who ON who.id=access.who ORDER BY access.id DESC LIMIT 50",
           )
         : undefined,
       address: office ? one("SELECT address FROM settings")?.address : "",
@@ -323,6 +423,27 @@ export async function GET(req: NextRequest) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+// Hesaplar, silme talepleri ve süresi dolan kayıtlar yalnız başkana gider.
+function officeView(me: number) {
+  return {
+    accounts: all(
+      "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
+      me,
+    ),
+    samples: demo
+      ? 0
+      : one("SELECT count(*) n FROM users WHERE email LIKE '%@example.test'")
+          ?.n,
+    retain: one("SELECT retain FROM settings")?.retain,
+    expired: privacy.expired(today()),
+    erasures: all(
+      "SELECT owner AS id,name,no,at,date(at,'+30 days') AS due FROM erasures JOIN users ON users.id=owner ORDER BY at",
+    ),
+    destructions: all(
+      "SELECT at,what FROM destructions ORDER BY id DESC LIMIT 50",
+    ),
+  };
 }
 function officeFile(rows: RecordRow[]) {
   return officeSheet(
@@ -444,45 +565,94 @@ export async function POST(req: NextRequest) {
         ["answer", "edit"].includes(action) ? 4000 : 600,
       );
     const success = NextResponse.json({ ok: true });
+    const email = accounts.address(get("email"));
+    const from =
+      "ip:" +
+      (req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+        "yerel");
+    const late = "Çok fazla deneme yapıldı. 15 dakika sonra deneyin.";
     if (action === "login") {
-      const email = get("email").slice(0, 200);
-      run("DELETE FROM attempts WHERE until<?", Date.now());
       run("DELETE FROM sessions WHERE expires<?", Date.now());
-      if (Number(one("SELECT n FROM attempts WHERE email=?", email)?.n) >= 8)
-        return fail("Çok fazla deneme yapıldı. 15 dakika sonra deneyin.", 429);
-      const u = one("SELECT * FROM users WHERE email=?", email);
-      // Kayıtsız adreste de aynı süre harcanır, hesabın varlığı anlaşılmaz.
-      const hash = scryptSync(
-        get("password").slice(0, 200),
-        String(u?.salt || "-"),
-        32,
-      );
-      if (!u || !timingSafeEqual(hash, u.hash as Uint8Array)) {
-        run(
-          "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(email) DO UPDATE SET n=n+1,until=excluded.until",
-          email,
-          Date.now() + 900000,
-        );
+      if (accounts.limited(email, 8, false)) return fail(late, 429);
+      const found = one("SELECT * FROM users WHERE lower(email)=?", email);
+      if (
+        !accounts.matches(found, get("password")) ||
+        (!demo && accounts.example(email))
+      ) {
+        accounts.limited(email, 8);
         return fail("E-posta veya parola hatalı.");
       }
       run("DELETE FROM attempts WHERE email=?", email);
-      const token = randomBytes(32).toString("hex");
-      run(
-        "INSERT INTO sessions VALUES(?,?,?)",
-        token,
-        u.id,
-        Date.now() + 28800000,
-      );
-      success.cookies.set("staj", token, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure:
-          req.nextUrl.protocol === "https:" ||
-          req.headers.get("x-forwarded-proto") === "https",
-        path: "/",
-        maxAge: 28800,
-      });
+      if (accounts.awaiting(found!.id)) {
+        if (!accounts.limited("kod:" + email, 5))
+          await accounts.resend(Number(found!.id), email);
+        return NextResponse.json({ ok: true, verify: true });
+      }
+      return signIn(req, Number(found!.id));
+    }
+    if (action === "register" || action === "setup") {
+      if (accounts.limited(from, 30)) return fail(late, 429);
+      if (!get("informed"))
+        return fail("Aydınlatma metnini okuyup işaretleyin.");
+      const account = {
+        name: get("name"),
+        no: action === "setup" ? "" : get("no").replace(/\s/g, ""),
+        email,
+        password: get("password"),
+        // Dışarıdan açılan hesap her zaman öğrenci hesabıdır.
+        admin: Number(action === "setup"),
+      };
+      const made: { error?: string; id?: number; verify?: boolean } =
+        action === "setup"
+          ? accounts.firstChair(get("code"), account)
+          : await accounts.register(account);
+      if (made.error) return fail(made.error);
+      return made.verify
+        ? NextResponse.json({ ok: true, verify: true })
+        : signIn(req, made.id!);
+    }
+    if (action === "forgot") {
+      if (!accounts.canMail())
+        return fail(
+          "Bu sunucuda e-posta kapalı. Staj komisyonundan geçici parola isteyin.",
+        );
+      if (accounts.limited(from, 30) || accounts.limited("kod:" + email, 5))
+        return fail(late, 429);
+      await accounts.forgot(email);
       return success;
+    }
+    if (action === "verify" || action === "reset") {
+      if (accounts.limited(from, 30)) return fail(late, 429);
+      const found = one(
+        "SELECT id,email,no FROM users WHERE lower(email)=?",
+        email,
+      );
+      if (action === "reset") {
+        const problem = accounts.weak(
+          get("password"),
+          email,
+          String(found?.no || ""),
+        );
+        if (problem) return fail(problem);
+      }
+      if (
+        !found ||
+        !accounts.useCode(
+          Number(found.id),
+          action,
+          get("code").replace(/\s/g, ""),
+        )
+      )
+        return fail("Kod yanlış veya süresi dolmuş.");
+      if (action === "reset") {
+        accounts.setPassword(found.id, get("password"));
+        run("DELETE FROM sessions WHERE uid=?", found.id);
+        run("DELETE FROM attempts WHERE email=?", email);
+        // Kod aynı adrese gittiği için adres de doğrulanmış olur.
+        run("DELETE FROM codes WHERE uid=?", found.id);
+      }
+      run("UPDATE users SET verified=1 WHERE id=?", found.id);
+      return signIn(req, Number(found.id));
     }
     const u = user(req);
     if (action === "ask") {
@@ -533,11 +703,35 @@ export async function POST(req: NextRequest) {
       success.cookies.delete("staj");
       return success;
     }
-    if (
-      action === "vote" &&
-      u.admin === 1 &&
-      !one("SELECT research FROM settings")?.research
-    )
+    if (action === "password") {
+      if (accounts.limited("parola:" + u.id, 8, false)) return fail(late, 429);
+      if (
+        !accounts.matches(
+          one("SELECT salt,hash FROM users WHERE id=?", u.id),
+          get("current"),
+        )
+      ) {
+        accounts.limited("parola:" + u.id, 8);
+        return fail("Şimdiki parolanız yanlış.");
+      }
+      const next = get("password");
+      if (next === get("current"))
+        return fail("Yeni parola eskisinden farklı olmalı.");
+      const problem = accounts.weak(next, String(u.email), String(u.no));
+      if (problem) return fail(problem);
+      accounts.setPassword(u.id, next);
+      run(
+        "DELETE FROM sessions WHERE uid=? AND token!=?",
+        u.id,
+        req.cookies.get("staj")!.value,
+      );
+      return NextResponse.json({
+        ok: true,
+        message: "Parolanız değişti. Diğer cihazlardaki oturumlar kapatıldı.",
+      });
+    }
+    if (u.must) return fail("Önce parolanızı değiştirin.", 403);
+    if (action === "vote" && u.admin && !research())
       return fail("Bağımsız değerlendirme için araştırma modunu açın.");
     if (action === "vote" && u.admin) {
       const row = one(
@@ -560,10 +754,9 @@ export async function POST(req: NextRequest) {
         return fail("Karar zaten kaydedildi.");
       return success;
     }
-    if (u.admin === 2) return fail();
     if (
       action === "version" &&
-      u.admin &&
+      u.admin === 1 &&
       catalog.some((item) => item.id === id)
     ) {
       const d = await readFile(form, id === 8 ? "Excel" : "Şablon");
@@ -633,23 +826,118 @@ export async function POST(req: NextRequest) {
       );
       return success;
     }
-    if (action === "deleteRequest") {
-      run(
-        "INSERT INTO notes(owner,message) VALUES(1,?)",
-        "Veri silme talebi · " + u.name,
-      );
-      run(
-        "INSERT INTO notes(owner,message) VALUES(?,?)",
-        u.id,
-        "Silme talebiniz iletildi.",
-      );
+    if (action === "deleteRequest" && !u.admin) {
+      if (accounts.limited("parola:" + u.id, 8, false)) return fail(late, 429);
+      if (
+        !accounts.matches(
+          one("SELECT salt,hash FROM users WHERE id=?", u.id),
+          get("password"),
+        )
+      ) {
+        accounts.limited("parola:" + u.id, 8);
+        return fail("Parolanız yanlış.");
+      }
+      if (!privacy.official(Number(u.id))) {
+        privacy.eraseUser(Number(u.id), 0, "Öğrenci kendi hesabını sildi");
+        success.cookies.delete("staj");
+        return success;
+      }
+      if (
+        run("INSERT OR IGNORE INTO erasures(owner) VALUES(?)", u.id).changes
+      ) {
+        tellOffice("Veri silme talebi · " + u.name);
+        run(
+          "INSERT INTO notes(owner,message) VALUES(?,?)",
+          u.id,
+          "Silme talebiniz komisyona iletildi. En geç 30 gün içinde yanıtlanır.",
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        message: "Silme talebiniz komisyona iletildi.",
+      });
+    }
+    if (u.admin === 1 && action === "staffAdd") {
+      const password = accounts.temporary();
+      const account = {
+        name: get("name"),
+        no: "",
+        email,
+        password,
+        admin: get("role") === "chair" ? 1 : 2,
+      };
+      const problem = accounts.invalid(account);
+      if (problem) return fail(problem);
+      if (!accounts.create(account, 1, 1)) return fail(accounts.taken);
+      return NextResponse.json({ ok: true, password, email });
+    }
+    if (
+      u.admin === 1 &&
+      ["temporary", "verifyUser", "removeUser", "keepUser"].includes(action)
+    ) {
+      const other = one("SELECT * FROM users WHERE id=? AND id!=?", id, u.id);
+      if (!other) return fail();
+      if (action === "temporary") {
+        const password = accounts.temporary();
+        accounts.setPassword(id, password, 1);
+        run("DELETE FROM sessions WHERE uid=?", id);
+        run("DELETE FROM codes WHERE uid=?", id);
+        return NextResponse.json({ ok: true, password, email: other.email });
+      }
+      if (action === "verifyUser") {
+        run("UPDATE users SET verified=1 WHERE id=?", id);
+        run("DELETE FROM codes WHERE uid=?", id);
+        return success;
+      }
+      if (action === "keepUser") {
+        if (!note) return fail("Gerekçeyi yazın.");
+        if (!run("DELETE FROM erasures WHERE owner=?", id).changes)
+          return fail();
+        run(
+          "INSERT INTO notes(owner,message) VALUES(?,?)",
+          id,
+          "Silme talebiniz kabul edilmedi · " + note,
+        );
+        return success;
+      }
+      // Hesap, yalnız adı doğru yazılınca kalıcı olarak silinir.
+      if (plain(get("name")) !== plain(String(other.name)))
+        return fail("Silmek için hesap sahibinin adını aynen yazın.");
+      privacy.eraseUser(id, Number(u.id), "Komisyon hesabı sildi");
+      if (!syncAdvisor())
+        return fail("Kayıt silindi ama danışman Excel dosyası güncellenemedi.");
+      return success;
+    }
+    if (u.admin === 1 && action === "removeSamples" && !demo) {
+      for (const x of all(
+        "SELECT id FROM users WHERE email LIKE '%@example.test'",
+      ))
+        privacy.eraseUser(Number(x.id), Number(u.id), "Örnek kayıt silindi");
+      return success;
+    }
+    if (u.admin === 1 && action === "retain") {
+      const years = z.coerce.number().int().min(1).max(50).parse(get("years"));
+      run("UPDATE settings SET retain=?", years);
+      return success;
+    }
+    if (u.admin === 1 && action === "destroy") {
+      const chosen = [...new Set(form.getAll("selected").map(Number))];
+      if (get("confirm").toLocaleUpperCase("tr") !== "SİL")
+        return fail("Onaylamak için SİL yazın.");
+      if (!privacy.destroy(chosen, today(), Number(u.id)))
+        return fail("Yalnız saklama süresi dolan kayıtlar silinebilir.");
+      if (!syncAdvisor())
+        return fail(
+          "Kayıtlar silindi ama danışman Excel dosyası güncellenemedi.",
+        );
       return success;
     }
     if (!u.admin && action === "apply") {
       const company = get("company"),
         start = get("start"),
         end = get("end"),
-        paid = Number(!!get("paid"));
+        paid = Number(!!get("paid")),
+        abroad = Number(!!get("abroad"));
       if (
         !get("consent") ||
         !get("read") ||
@@ -670,7 +958,7 @@ export async function POST(req: NextRequest) {
         docs[0].ext,
         today(),
         (h) => !!one("SELECT app FROM images WHERE hash=? AND app!=?", h, id),
-        !!get("demo"),
+        demo && !!get("demo"),
       );
       const mismatch =
         "readStart" in result &&
@@ -679,7 +967,9 @@ export async function POST(req: NextRequest) {
           (parseDate(result.readEnd || "") &&
             parseDate(result.readEnd || "") !== end) ||
           (/^(e|evet|h|hayır)$/i.test(result.readPaid || "") &&
-            Number(/^e/i.test(result.readPaid || "")) !== paid));
+            Number(/^e/i.test(result.readPaid || "")) !== paid) ||
+          (/^(e|evet|h|hayır)$/i.test(result.readAbroad || "") &&
+            Number(/^e/i.test(result.readAbroad || "")) !== abroad));
 
       const account = String(
         one("SELECT no FROM users WHERE id=?", u.id)?.no || "",
@@ -709,11 +999,12 @@ export async function POST(req: NextRequest) {
             run("INSERT INTO apps(owner) VALUES(?)", u.id).lastInsertRowid,
           );
         run(
-          "UPDATE apps SET company=?,start=?,end=?,paid=?,consent=CURRENT_TIMESTAMP,report=? WHERE id=?",
+          "UPDATE apps SET company=?,start=?,end=?,paid=?,abroad=?,consent=CURRENT_TIMESTAMP,report=? WHERE id=?",
           company,
           start,
           end,
           paid,
+          abroad,
           JSON.stringify(result),
           app,
         );
@@ -729,7 +1020,7 @@ export async function POST(req: NextRequest) {
             ? "error"
             : "review",
           (mismatch
-            ? "Başvuruda girdiğin tarih veya ücret bilgisi formdakinden farklı. "
+            ? "Başvuruda girdiğin tarih, ücret veya yurt dışı bilgisi formdakinden farklı. "
             : "") +
             (otherStudent
               ? "Formdaki öğrenci numarası hesabındaki numarayla aynı değil. "
@@ -743,7 +1034,7 @@ export async function POST(req: NextRequest) {
         return success;
       });
     }
-    if (u.admin && action === "address") {
+    if (u.admin === 1 && action === "address") {
       run("UPDATE settings SET address=?", z.email().parse(get("address")));
       return success;
     }
@@ -768,10 +1059,12 @@ export async function POST(req: NextRequest) {
           " kayıt güncellendi. Asistan artık bunları kaynak olarak kullanıyor.",
       });
     }
-    if (u.admin && action === "sendOffice") {
+    if (u.admin === 1 && action === "sendOffice") {
       const selected = [...new Set(form.getAll("selected").map(Number))];
       const rows = (
-        all(select + "WHERE status='approved'") as unknown as RecordRow[]
+        all(
+          select + "WHERE status='approved' AND abroad=0",
+        ) as unknown as RecordRow[]
       ).filter((r) => selected.includes(r.id));
       const address = z
         .email()
@@ -812,24 +1105,31 @@ export async function POST(req: NextRequest) {
         selected.forEach((i) => run("DELETE FROM delivery WHERE app=?", i));
         return fail("SMTP teslimi doğrulanamadı. Durumlar korunuyor.");
       }
-      atomic(() => selected.forEach((i) => advance(i, "sent")));
+      atomic(() =>
+        selected.forEach((i) => advance(i, "sent", "", Number(u.id))),
+      );
       return success;
     }
-    if (u.admin && action === "simulate") {
+    if (u.admin === 1 && action === "simulate") {
       const ids = [...new Set(form.getAll("selected").map(Number))];
       return atomic(() => {
         if (
           !ids.length ||
           !ids.every((i) =>
             one(
-              "SELECT id FROM apps WHERE id=? AND status='approved' AND id NOT IN (SELECT app FROM delivery)",
+              "SELECT id FROM apps WHERE id=? AND status='approved' AND abroad=0 AND id NOT IN (SELECT app FROM delivery)",
               i,
             ),
           )
         )
           return fail();
         ids.forEach((i) =>
-          advance(i, "sent", "Demo gönderimi · e-posta çıkmadı"),
+          advance(
+            i,
+            "sent",
+            demo ? "Demo gönderimi · e-posta çıkmadı" : "",
+            Number(u.id),
+          ),
         );
         return success;
       });
@@ -844,7 +1144,7 @@ export async function POST(req: NextRequest) {
         reviewSimilar(id, form.getAll("also").map(Number), note);
       return success;
     }
-    if (["summarize", "diary"].includes(action) && u.admin === 1) {
+    if (["summarize", "diary"].includes(action) && decides(u)) {
       const f = one(
         "SELECT id,data FROM files WHERE app=? AND kind='Defter' ORDER BY id DESC",
         id,
@@ -852,9 +1152,12 @@ export async function POST(req: NextRequest) {
       if (!f) return fail();
       try {
         const buffer = Buffer.from(f.data as Uint8Array);
-        const summary =
-          action === "diary" ? readDiary(buffer) : notebook(buffer);
-        const result = await summary;
+        const app = one("SELECT start,end FROM apps WHERE id=?", id)!;
+        const period = { start: String(app.start), end: String(app.end) };
+        const result = await (action === "diary" ? readDiary : summarize)(
+          buffer,
+          period,
+        );
         if (
           f.id !==
           one(
@@ -871,15 +1174,13 @@ export async function POST(req: NextRequest) {
         return success;
       } catch {
         return fail(
-          action === "diary"
-            ? "Metin katmanında numaralı gün kayıtları bulunamadı. Taranmış PDF için yerel modeli kullanın."
-            : "Özet üretilemedi. Ollama bağlantısını kontrol edin veya günlük kayıtlarını açın.",
+          "Defter okunamadı. Sayfalar çok silik olabilir, defteri açıp elle inceleyin.",
         );
       }
     }
     let bookId = 0;
     let corrections = "";
-    if (action === "return" && u.admin === 1) {
+    if (action === "return" && decides(u)) {
       const b = one(
         "SELECT id,data FROM files WHERE app=? AND kind='Defter' ORDER BY id DESC LIMIT 1",
         id,
@@ -911,11 +1212,33 @@ export async function POST(req: NextRequest) {
     const doc = ["Defter", "Onay", "Sicil"].includes(action)
       ? await readFile(form, action)
       : null;
+    // Sicil fişi gizlidir. Notlar yalnız komisyonun gördüğü tabloda durur.
+    let slipText = "";
+    if (doc && action === "Sicil" && decides(u)) {
+      const a = one(select + "WHERE apps.id=?", id);
+      if (!a) return fail();
+      try {
+        slipText = JSON.stringify(
+          await slip(doc.data, doc.ext, {
+            no: String(a.no),
+            start: String(a.start),
+            end: String(a.end),
+          }),
+        );
+      } catch {
+        slipText = JSON.stringify({
+          grades: [],
+          flags: ["Fiş otomatik okunamadı, belgeyi açıp inceleyin."],
+          source: "Yerel OCR",
+        });
+      }
+    }
     return atomic(() => {
       const r = one("SELECT * FROM apps WHERE id=?", id);
       if (!r || (!u.admin && r.owner !== u.id)) return fail();
+      if (u.admin && !decides(u)) return fail();
       const move = (s: Stage, n = "") => {
-        advance(id, s, n);
+        advance(id, s, n, Number(u.id));
         return success;
       };
       const is = (...s: string[]) => s.includes(String(r.status));
@@ -931,9 +1254,27 @@ export async function POST(req: NextRequest) {
           run("DELETE FROM books WHERE app=?", id);
           return move("book");
         }
+        const o = one("SELECT * FROM outcomes WHERE app=?", id);
+        if (action === "object" && note && is("rejected") && o) {
+          if (o.objected) return fail("Bu sonuca daha önce itiraz edildi.");
+          if (today() > appealDue(String(o.at)))
+            return fail("Beş iş günlük itiraz süresi doldu.");
+          run(
+            "UPDATE outcomes SET objection=?,objected=? WHERE app=?",
+            note,
+            today(),
+            id,
+          );
+          tellOffice("Staj sonucuna itiraz · " + u.name);
+          return move("objected", note);
+        }
         return fail();
       }
-      if (action === "requestOriginal" && note && !is("done", "finalized")) {
+      if (
+        action === "requestOriginal" &&
+        note &&
+        !is("done", "finalized", "rejected")
+      ) {
         if (
           !run(
             "INSERT OR IGNORE INTO originals(app,reason) VALUES(?,?)",
@@ -962,7 +1303,39 @@ export async function POST(req: NextRequest) {
         if (action === "approve") return move("approved");
         if (action === "reject" && note) return move("revise", note);
       }
-      if (action === "Onay" && doc && is("sent")) {
+      if (action === "refuse" && is("book", "accepted")) {
+        const days = Number(get("days") || "x");
+        if (!note || !Number.isInteger(days) || days < 0 || days > 19)
+          return fail("Kabul edilen gün sayısını (0–19) ve gerekçeyi girin.");
+        run(
+          "INSERT OR REPLACE INTO outcomes(app,days,reason,at) VALUES(?,?,?,?)",
+          id,
+          days,
+          note,
+          today(),
+        );
+        return move(
+          "rejected",
+          (days
+            ? days + " iş günü kabul, " + (20 - days) + " iş günü ret"
+            : "Tamamı ret") +
+            " · " +
+            note,
+        );
+      }
+      if (["objectionYes", "objectionNo"].includes(action) && is("objected")) {
+        if (!note) return fail("İtiraz kararının gerekçesini yazın.");
+        run("UPDATE outcomes SET answer=? WHERE app=?", note, id);
+        return action === "objectionYes"
+          ? move("accepted", "İtiraz kabul edildi · " + note)
+          : move("rejected", "İtiraz kabul edilmedi · " + note);
+      }
+      // Yurt dışı stajda büro ve SGK adımı yoktur, bölüm onayı yeterlidir.
+      if (
+        action === "Onay" &&
+        doc &&
+        (is("sent") || (is("approved") && r.abroad))
+      ) {
         save(id, doc);
         return move("active");
       }
@@ -976,9 +1349,19 @@ export async function POST(req: NextRequest) {
         action === "Sicil" &&
         doc &&
         r.received &&
-        is("book", "accepted", "redo", "active", "finalized", "done")
+        is(
+          "book",
+          "accepted",
+          "redo",
+          "active",
+          "finalized",
+          "done",
+          "rejected",
+          "objected",
+        )
       ) {
         save(id, doc);
+        run("INSERT OR REPLACE INTO slips VALUES(?,?)", id, slipText);
         return success;
       }
       if (is("book") && action === "accept") return move("accepted");
@@ -995,31 +1378,10 @@ export async function POST(req: NextRequest) {
       if (is("accepted") && action === "finalize" && r.received)
         return move("finalized");
       if (is("finalized") && action === "transfer" && r.received) {
-        const folder = process.env.ADVISOR_SYNC_DIR?.trim();
-        if (folder) {
-          const tmp = path.join(
-            folder,
-            ".staj-" + randomBytes(10).toString("hex") + ".tmp",
+        if (!syncAdvisor(id))
+          return fail(
+            "Danışman Excel dosyası güncellenemedi. Klasörü ve dosya izinlerini kontrol edip tekrar aktarın.",
           );
-          try {
-            const finished = all(
-              select + "WHERE status='done' OR apps.id=? ORDER BY apps.id",
-              id,
-            ) as unknown as RecordRow[];
-            writeFileSync(tmp, spreadsheet(finished), {
-              flag: "wx",
-              mode: 0o600,
-            });
-            renameSync(tmp, path.join(folder, "BAUN-Staj-Danisman.xlsx"));
-          } catch {
-            try {
-              unlinkSync(tmp);
-            } catch {}
-            return fail(
-              "Danışman Excel dosyası güncellenemedi. Klasörü ve dosya izinlerini kontrol edip tekrar aktarın.",
-            );
-          }
-        }
         return move("done");
       }
       return fail();

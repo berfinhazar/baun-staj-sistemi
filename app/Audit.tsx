@@ -71,14 +71,15 @@ export function FilesAndHistory({ r }: { r: RecordRow }) {
           </li>
         ))}
       </ul>
-      {(JSON.parse(r.history) as { at: string; message: string }[]).map(
-        (e, i) => (
-          <p className="event" key={i}>
-            <time>{localTime(e.at)}</time>
-            {e.message}
-          </p>
-        ),
-      )}
+      {(
+        JSON.parse(r.history) as { at: string; message: string; who?: string }[]
+      ).map((e, i) => (
+        <p className="event" key={i}>
+          <time>{localTime(e.at)}</time>
+          {e.message}
+          {e.who && <small> · {e.who}</small>}
+        </p>
+      ))}
     </>
   );
 }

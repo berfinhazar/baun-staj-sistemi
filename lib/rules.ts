@@ -490,3 +490,17 @@ export const exams: Record<number, { final: string; resit: string }> = {
   2026: { final: "17.06–30.06.2026", resit: "08.07–14.07.2026" },
   2027: { final: "10.06–18.06.2027", resit: "28.06–02.07.2027" },
 };
+// Yönerge md. 7/ğ: sonuca itiraz süresi, ilanı izleyen beş iş günüdür.
+export function appealDue(at: string) {
+  let day = at;
+  for (let n = 0; n < 5;) {
+    day = nextDay(day);
+    // Yarım gün de iş günüdür. Yılbaşı, 23 Nisan, 1 ve 19 Mayıs düşülür.
+    if (
+      work(day, false) &&
+      !["01-01", "04-23", "05-01", "05-19"].includes(day.slice(5))
+    )
+      n++;
+  }
+  return day;
+}

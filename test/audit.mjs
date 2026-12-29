@@ -17,6 +17,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       STAJ_DB: ":memory:",
       OPENAI_API_KEY: "",
       SMTP_URL: "",
@@ -43,13 +44,10 @@ try {
 
   for (const p of [admin, user]) {
     await p.getByRole("button", { name: "Giriş yap ↗" }).click();
-    await p
-      .getByRole("button", {
-        name: p === user ? "İkinci üye" : "Komisyon başkanı",
-        exact: true,
-      })
-      .click();
-    await p.locator("main form button").click();
+    const who = p === user ? "uye" : "hoca";
+    await p.locator("input[name=email]").fill(who + "@example.test");
+    await p.locator("input[name=password]").fill("Demo-" + who);
+    await p.locator("main form button").last().click();
     await p.getByRole("button", { name: "Çıkış" }).waitFor();
     if (p === admin) {
       await p.getByRole("button", { name: "Ayarlar", exact: true }).click();

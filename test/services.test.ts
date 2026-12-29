@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 process.env.STAJ_DB = ":memory:";
+process.env.STAJ_DEMO = "1";
 const { retrieve } = await import("../lib/services");
 test("Kapsam dışında, takvim, kaynak ve benzer soru", () => {
   assert.match(retrieve("IMEI nedir?"), /Lütfen stajla ilgili bir soru sorun/);

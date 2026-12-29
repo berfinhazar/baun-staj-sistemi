@@ -56,6 +56,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       STAJ_DB: join(mkdtempSync(join(tmpdir(), "mail-test-")), "test.sqlite"),
       SMTP_URL: "smtp://127.0.0.1:" + mail.address().port,
       MAIL_FROM: "demo@example.invalid",

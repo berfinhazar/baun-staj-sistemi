@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 process.env.STAJ_DB = ":memory:";
+process.env.STAJ_DEMO = "1";
 process.env.OPENAI_API_KEY = "";
 const { ready, all, one } = await import("../lib/db");
 const { chatReply, review, grounded } = await import("../lib/chat");

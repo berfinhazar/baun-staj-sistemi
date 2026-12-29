@@ -127,9 +127,76 @@ export async function scan(jpeg: Buffer) {
             w: (word.bbox.x1 - word.bbox.x0) * k,
             sure: word.confidence,
           });
-  return { runs, page, ruled, scale: 1 / k };
+  return { runs, page, ruled, clean, scale: 1 / k };
+}
+// Küçük bir alanı büyütüp yalnız beklenen karakterlerle yeniden okur.
+export async function peek(
+  page: Awaited<ReturnType<typeof scan>>,
+  [x0, y0, x1, y1]: [number, number, number, number],
+  letters: string,
+  zoom = 2,
+) {
+  const k = page.scale,
+    w = Math.round((x1 - x0) * k),
+    h = Math.round((y1 - y0) * k);
+  const crop = createCanvas(w * zoom + 80, h * zoom + 80),
+    ctx = crop.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, crop.width, crop.height);
+  ctx.drawImage(
+    page.clean,
+    Math.round(x0 * k),
+    Math.round(y0 * k),
+    w,
+    h,
+    40,
+    40,
+    w * zoom,
+    h * zoom,
+  );
+  const task = queue.then(async () => {
+    const reader = await worker();
+    const mode = (p: string, only: string) =>
+      reader.setParameters({
+        tessedit_pageseg_mode: p as never,
+        tessedit_char_whitelist: only,
+      });
+    await mode("7", letters);
+    try {
+      return (await reader.recognize(crop.toBuffer("image/png"))).data.text;
+    } finally {
+      await mode("3", "");
+    }
+  });
+  queue = task.catch(() => {});
+  return (await task).trim();
 }
 
+// Verilen alandaki koyu iz miktarı (pt²). Çizgiler ve etiketler sayılmaz.
+export function ink(
+  page: Awaited<ReturnType<typeof scan>>,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  skip: number[][] = [],
+) {
+  const k = page.scale,
+    { width, height } = page.page;
+  let n = 0;
+  for (let y = Math.max(0, y0 * k) | 0; y < Math.min(height, y1 * k); y++)
+    for (let x = Math.max(0, x0 * k) | 0; x < Math.min(width, x1 * k); x++) {
+      if (shade(page.ruled, (y * width + x) * 4) > 150) continue;
+      if (
+        skip.some(
+          (s) => x > s[0] * k && y > s[1] * k && x < s[2] * k && y < s[3] * k,
+        )
+      )
+        continue;
+      n++;
+    }
+  return n / (k * k);
+}
 // Kutuda etiket dışında iz olup olmadığını ölçer. Islaklık kararı vermez.
 export function traces(
   page: Awaited<ReturnType<typeof scan>>,
@@ -144,29 +211,8 @@ export function traces(
   );
   const employer = runs.find((r) => /^isveren veya/.test(plain(r.s)));
   if (!approval || !committee || !date || !employer) return null;
-  const k = page.scale,
-    { width, height } = page.page;
-  const area = (
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    skip: number[][],
-  ) => {
-    let n = 0;
-    for (let y = Math.max(0, y0 * k) | 0; y < Math.min(height, y1 * k); y++)
-      for (let x = Math.max(0, x0 * k) | 0; x < Math.min(width, x1 * k); x++) {
-        if (shade(page.ruled, (y * width + x) * 4) > 150) continue;
-        if (
-          skip.some(
-            (s) => x > s[0] * k && y > s[1] * k && x < s[2] * k && y < s[3] * k,
-          )
-        )
-          continue;
-        n++;
-      }
-    return n / (k * k);
-  };
+  const area = (...box: [number, number, number, number, number[][]]) =>
+    ink(page, ...box);
   const y = seal?.y ?? employer.y + 44,
     x = seal?.x ?? 384;
   const mark = runs.find(

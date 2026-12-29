@@ -11,6 +11,8 @@ export const stages = {
   accepted: "Defter kabul edildi",
   finalized: "Staj onaylandı, aktarım bekleniyor",
   done: "Danışman notu bekleniyor",
+  rejected: "Staj reddedildi",
+  objected: "Sonuca itiraz incelemede",
 };
 export type Stage = keyof typeof stages;
 export const guidance: Record<Stage, string> = {
@@ -31,6 +33,9 @@ export const guidance: Record<Stage, string> = {
   finalized:
     "Komisyon stajını onayladı. Danışman listesine aktarım bekleniyor.",
   done: "Staj işlemlerin tamamlandı. Notunu OBS üzerinden takip edebilirsin.",
+  rejected:
+    "Komisyon stajının tamamını veya bir bölümünü kabul etmedi. Gerekçe ve itiraz süresi başvuru kartında yazıyor.",
+  objected: "İtirazın komisyona ulaştı. Karar bildirimlerine gelecek.",
 };
 export type RecordRow = {
   id: number;
@@ -41,6 +46,18 @@ export type RecordRow = {
   start: string;
   end: string;
   paid: number;
+  abroad: number;
+  verified?: number;
+  slip?: string;
+  outcome?: {
+    days: number;
+    reason: string;
+    at: string;
+    due: string;
+    objection?: string;
+    objected?: string;
+    answer?: string;
+  };
   status: Stage;
   received: number;
   originalRequest?: string;
@@ -77,7 +94,46 @@ export type View = {
   mail?: boolean;
   bot?: boolean;
   pref?: { email: string; channel: string; code?: string; linked: number };
-  user?: { name: string; admin: number };
+  user?: {
+    name: string;
+    no: string;
+    email: string;
+    admin: number;
+    must: number;
+    verified: number;
+  };
+  demo?: boolean;
+  setup?: boolean;
+  lead?: boolean;
+  official?: boolean;
+  erasure?: string;
+  accounts?: {
+    id: number;
+    name: string;
+    no: string;
+    email: string;
+    admin: number;
+    verified: number;
+    created: string;
+    apps: number;
+  }[];
+  samples?: number;
+  retain?: number;
+  expired?: {
+    id: number;
+    name: string;
+    no: string;
+    company: string;
+    end: string;
+  }[];
+  erasures?: {
+    id: number;
+    name: string;
+    no: string;
+    at: string;
+    due: string;
+  }[];
+  destructions?: { at: string; what: string }[];
   rows: RecordRow[];
   questions: Question[];
   address: string;

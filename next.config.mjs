@@ -31,6 +31,7 @@ export default {
   devIndicators: false,
   outputFileTracingRoot: process.cwd(),
   serverExternalPackages: [
+    "better-sqlite3-multiple-ciphers",
     "pdfjs-dist",
     "@napi-rs/canvas",
     "nodemailer",

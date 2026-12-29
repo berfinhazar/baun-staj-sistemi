@@ -2,6 +2,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 process.env.STAJ_DB = ":memory:";
+process.env.STAJ_DEMO = "1";
 process.env.OPENAI_API_KEY = "";
 process.env.OLLAMA_URL = "http://127.0.0.1:9";
 const { ready, one, run } = await import("../lib/db");

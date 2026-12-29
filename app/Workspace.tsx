@@ -118,6 +118,8 @@ export function Journey({
     accepted: 6,
     finalized: 7,
     done: 7,
+    rejected: 6,
+    objected: 6,
   }[status];
   return (
     <ol className="journey" aria-label="Başvuru aşamaları">

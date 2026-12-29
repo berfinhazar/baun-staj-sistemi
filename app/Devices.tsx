@@ -24,7 +24,7 @@ export function Devices({
   submit,
 }: {
   v: View;
-  send: (action: string, id?: number, data?: FormData) => Promise<void>;
+  send: (action: string, id?: number, data?: FormData) => Promise<unknown>;
   submit: (action: string) => (e: FormEvent<HTMLFormElement>) => void;
 }) {
   const [channel, pick] = useState(v.pref?.channel || "WEB"),

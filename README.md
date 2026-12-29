@@ -1,28 +1,37 @@
 # BAÜN · Yaz Stajı Merkezi
 
-İleri İnternet Programlama final prototipi. Eğitim ortamında sadece sentetik veri kullanın. Gerçek üniversite başvurusu veya resmî karar için kullanılamaz.
+İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır. Gerçek öğrenci verisiyle açmadan önce [gerçek kullanım](docs/11-gercek-kullanim.md) sayfasındaki adımları tamamlayın.
 
 [Görüşmedeki istekler, sunum sırası ve kurum ayarları](docs/08-transkript.md)
 
 ## Çalıştırma
 
-Bu klasörde bağımlılıklar kuruluysa `npm run dev` komutuyla başlayın. [Yerel uygulama](http://127.0.0.1:3100) yalnız aynı bilgisayardan açılır. Üretim derlemesi hazırlanmışsa `npm start` da kullanılabilir. Aynı anda tek sunucu çalıştırın.
+Node 22.13+ veya 24 ve npm gerekir. Ollama isteğe bağlıdır. İki ayrı çalışma biçimi vardır. Uygulama [bu adreste](http://127.0.0.1:3100) açılır ve yalnız aynı bilgisayardan görünür. Aynı anda tek sunucu çalıştırın.
 
-Yeni bir bilgisayarda Node 22.13+ veya 24 ve npm gerekir. Ollama isteğe bağlıdır. Kullanmayacaksanız ikinci satırı atlayın.
+**Örnek kayıtlarla sunum**
 
 ```sh
 npm ci
-ollama pull qwen3-vl:2b
-npm run dev
+npm run demo
 ```
 
 | Hesap | E-posta | Parola |
 |---|---|---|
 | Öğrenci | ogrenci1@example.test | Demo-1 |
 | Komisyon başkanı | hoca@example.test | Demo-hoca |
-| İkinci değerlendirici | uye@example.test | Demo-uye |
+| Komisyon üyesi | uye@example.test | Demo-uye |
 
-Diğer öğrenciler için 1 yerine 2–15 kullanılır. İlk açılışta yerel staj.sqlite oluşturulur. Demo parolaları giriş ekranında görünür. İnternete açmayın.
+Diğer öğrenciler için 1 yerine 2–15 kullanılır. Kayıtlar ayrı bir `demo.sqlite` dosyasındadır. Bu hesaplar yalnız `npm run demo` ile çalışır.
+
+**Gerçek hesaplarla**
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Sayfayı ilk açtığınızda terminalde sekiz haneli bir **ilk kurulum kodu** yazar. Giriş yap sayfasında bu kodla komisyon başkanı hesabını açın. Öğrenciler **kayıt ol** bağlantısıyla kendi hesabını açar. Komisyon üyelerini başkan, Ayarlar → Hesaplar bölümünden ekler.
 
 ## Sunumda izlenecek yol
 
@@ -31,7 +40,7 @@ Diğer öğrenciler için 1 yerine 2–15 kullanılır. İlk açılışta yerel 
 3. Gerçek okumayı göstermek için eğitim seçimini kapatın. Formdaki **Denemek için sentetik belgeler** bölümünden taranmış EK-1 ve doldurulmuş EK-3’ü indirip Öğrenci 1 hesabıyla, 05.07.2027 – 02.08.2027 tarihleriyle yükleyin. İmzası eksik tarama madde 22’den döner. İmzalı tarama komisyona gider. Bu adım Ollama olmadan çalışır.
 4. Başkan listede öğrenciye tıklayınca ön kontrolü, formu ve karar düğmelerini görür. Bağımsız değerlendirme için **Ayarlar → Araştırma modu** açılır. Bu modda iki üye ayrı oturumlarda aynı belgenin 25 maddesini değerlendirir. İkinci oylamadan sonra karşılaştırmayı açın. Başkan başvuruyu onaylar veya gerekçe girerek geri yollar.
 5. Liste başındaki kutuyla onaylıları seçip resmî EK-3 düzenindeki tek Excel’i indirin. İlk veri setinde toplu işlem için 10 onaylı kayıt hazırdır. Posta ayarsızsa açıkça işaretli simülasyonu kullanın. Sonra taranmış onay belgesini yükleyin.
-6. Öğrenci 1'in önceden tamamlanmış tarihli başvurusuna örnek defter yükleyin. Başkan hesabında yerel özet oluşturun. Sayfa belirterek iade edebilir, yeni dosya geldiğinde kabul edebilirsiniz. Mühürlü zarf teslimini kaydedin. İstenirse sicil fişi yükleyin. Önce **Stajı onayla**, ardından **Danışman tablosuna aktar** düğmesine basın.
+6. Öğrenci 1'in önceden tamamlanmış tarihli başvurusuna, başvuru formundaki sentetik belgelerden indirdiğiniz taranmış defteri yükleyin. Başkan veya üye hesabında özeti çıkarın. Sistem eksik günü, kopya sayfayı ve kaşesiz sayfayı gösterir. Sayfa belirterek iade edebilir, yeni dosya geldiğinde kabul edebilirsiniz. Mühürlü zarf teslimini kaydedin. Sicil fişini yükleyince amirin beş notu okunur. İsterseniz stajın bir bölümünü reddedip öğrencinin itirazını gösterin. Önce **Stajı onayla**, ardından **Danışman tablosuna aktar** düğmesine basın.
 7. Danışman bağlantısını açın. Yalnızca tamamlanan stajlar görünür. Bağlantı 24 saat geçerlidir ve panelden kapatılabilir. OBS not girişi danışmana aittir.
 8. Asistana “Madde 21 nedir?”, “2026 stajına en erken ne zaman başlayabilirim?”, “IMEI nedir?” ve yeni bir staj sorusu sorun. Oturumdaki öğrencinin yanıtsız sorusu komisyona gider. Hoca Yazışmalar bölümünde yanıtlayabilir, doğrulayabilir, yanlış işaretleyebilir veya düzeltebilir. Öğrenci Sohbetler ve Bildirimler bölümünden sonucu izler.
 
@@ -39,9 +48,10 @@ Diğer öğrenciler için 1 yerine 2–15 kullanılır. İlk açılışta yerel 
 
 Taranmış form önce bu bilgisayarda Tesseract ile okunur, kaşe ve imza kutularında iz aranır. Belge dışarı gönderilmez. Ollama açıksa görsel model de kullanılır. OLLAMA_URL ile kurum içi başka bir sunucu veya kurumun onayladığı bir GPU hizmeti, OLLAMA_MODEL ile başka bir model seçilebilir. Bilgisayarda doldurulmuş ama taranmamış PDF ve DOCX, ıslak imza ve kaşe maddelerinden döner. Başvuru belgeleri en çok 5 MB, defter PDF'i 25 MB olabilir. Uzun defterler ikişer sayfa işlenir. Özet ve şüpheler komisyonun doğrulayacağı önerilerdir. Model sorununda başvuru manuel incelemeye geçer.
 
-İsteğe bağlı sunucu ayarları için .env.local değerleri aşağıdadır. Değerler boşsa dış gönderim kapalıdır. Gerçek kullanıcı verileri veya kurum parolaları kullanmayın.
-
+İsteğe bağlı sunucu ayarları için .env.local değerleri aşağıdadır. Değerler boşsa dış gönderim kapalıdır. 
 ```dotenv
+STAJ_KEY=
+STAJ_KEY_FILE=
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-6-luna
 SMTP_URL=
@@ -61,13 +71,15 @@ npm test
 npm run build
 npm run test:flow
 TEST_MODEL=1 npm run test:flow
+node test/accounts.mjs
+node --import tsx test/outcome.mjs
 ```
 
 Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bildirimleri kapatır. Görsel denetim testi için Ollama açık olmalıdır. Chrome kuruluysa çalışan yerel uygulamaya karşı `node test/ui.mjs` ile ekranları yenileyebilirsiniz.
 
 ## Dosyalar
 
-- [Eksik taraması](docs/10-eksik-taramasi.md), [Kural farkları ve kararlar](docs/09-kural-farklari.md), [Kapsam](docs/01-kapsam.md), [mimari ve bütçe](docs/02-mimari.md), [çalışma planı](docs/03-plan.md), [kural eşlemesi](docs/04-denetim.md)
+- [Gerçek kullanım](docs/11-gercek-kullanim.md), [Eksik taraması](docs/10-eksik-taramasi.md), [Kural farkları ve kararlar](docs/09-kural-farklari.md), [Kapsam](docs/01-kapsam.md), [mimari ve bütçe](docs/02-mimari.md), [çalışma planı](docs/03-plan.md), [kural eşlemesi](docs/04-denetim.md)
 - [Orijinal kuralların yerel görünümü](docs/denetim.html), [kural motoru](lib/rules.ts), [yerel model](lib/vision.ts), [veritabanı](lib/db.ts), [asistan ve bildirimler](lib/services.ts)
 - [Masaüstü](docs/merkez.png), [mobil](docs/mobil.png), [öğrenci](docs/ogrenci.png), [komisyon](docs/komisyon.png)
 
@@ -75,7 +87,7 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 
 Eğitim örnekleri ve hazır kararlar sunum içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Tarih aralığı yalnız sağlanan takvim yıllarıyla sınırlıdır. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
 
-Saklama önerisi 30 gündür. Silme talebi komisyona iletilir, otomatik imha yapılmaz. Gerçek kullanım için kimlik altyapısı, erişim ve arşiv politikaları, aktarım şartları, kurum onayı, dış servis testleri ve etiketli taramalar üzerinde başarı ölçümü gerekir. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
+Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Gerçek belge, el yazısı, Ollama, gerçek SMTP ve telefon bildirimi teslimi denenmedi. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
 
 [Deney sonuçları](docs/05-test-sonuclari.md) dosyasında senaryolar ve sınırlar listelenir. Derlemeden sonra yerel posta denemesi için `node test/mail.mjs` çalıştırılabilir.
 

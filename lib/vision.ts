@@ -1,6 +1,6 @@
 import { printed } from "./printed";
-import { scan, traces } from "./ocr";
-import { docxRuns, lines, readForm, type Run } from "./form";
+import { ink, peek, scan, traces } from "./ocr";
+import { docxRuns, lines, plain, readForm, type Run } from "./form";
 import { z } from "zod";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
@@ -204,6 +204,7 @@ export async function inspect(
       readStart: f.start,
       readEnd: f.end,
       readPaid: f.paid,
+      readAbroad: f.abroad,
     };
   };
   try {
@@ -304,10 +305,10 @@ export async function inspect(
         if (form.official) {
           read = form.fields;
           sure = form.sure;
-          const ink = traces(page, runs);
-          if (ink) {
-            read.seal = read.bossSign = ink.box < 6 ? "absent" : "trace";
-            read.studentSign = ink.student < 6 ? "absent" : "trace";
+          const found = traces(page, runs);
+          if (found) {
+            read.seal = read.bossSign = found.box < 6 ? "absent" : "trace";
+            read.studentSign = found.student < 6 ? "absent" : "trace";
             sure.seal = sure.bossSign = sure.studentSign = 100;
           }
           for (const k of ["corner", "title", "code", "first", "revDate"])
@@ -364,20 +365,119 @@ const summary = z.object({
   coverage: z.string(),
   flags: z.array(z.string()),
 });
-import { excerpts } from "./excerpts";
-export async function readDiary(data: Buffer) {
+import { DATE, diary, key, type Period, type Sheet } from "./diary";
+import { criteria, readSlip } from "./slip";
+type Pdf = Awaited<ReturnType<typeof open>>;
+async function sheet(pdf: Pdf, i: number): Promise<Sheet> {
+  const page = await pdf.getPage(i);
+  const content = await page.getTextContent();
+  const [left, , , top] = page.view;
+  const runs = lines(
+    content.items.flatMap((x) =>
+      "str" in x
+        ? [
+            {
+              s: x.str,
+              x: x.transform[4] - left,
+              y: top - x.transform[5],
+              w: x.width,
+            },
+          ]
+        : [],
+    ),
+  );
+  page.cleanup();
+  if (runs.map((r) => r.s).join("").length >= 40) return { runs };
+  return recognize(Buffer.from(await render(pdf, i, 1650), "base64"));
+}
+async function recognize(jpeg: Buffer): Promise<Sheet> {
+  const page = await scan(jpeg);
+  const runs = lines(page.runs, 7);
+  const label = runs.findLast(
+    (r) => /^tarih\b/.test(key(r.s)) && r.y > 420 && r.x < 200,
+  );
+  const slip = runs.find((r) => /kase ve imza/.test(plain(r.s)));
+  const again = async (
+    r: Run,
+    from: number,
+    to: number,
+    letters: string,
+    ok: RegExp,
+  ) => {
+    const row = (x: Run) => Math.abs(x.y - r.y) < 7 && x.x >= from && x.x < to;
+    const s = await peek(page, [from, r.y - 12, to, r.y + 5], letters);
+    if (!ok.test(s)) return;
+    for (let i = runs.length - 1; i >= 0; i--)
+      if (row(runs[i])) runs.splice(i, 1);
+    runs.push({ s, x: from, y: r.y, w: to - from });
+  };
+  // Tarih ve notlar küçük olduğu için gerektiğinde büyütülerek okunur.
+  if (
+    label &&
+    !runs.some(
+      (r) =>
+        DATE.test(r.s) && Math.abs(r.y - label.y) < 7 && r.x < label.x + 258,
+    )
+  )
+    await again(label, label.x + 34, label.x + 150, "0123456789./-", DATE);
+  if (!label && slip)
+    for (const [, re] of criteria) {
+      const r = runs.find((x) => re.test(key(x.s)));
+      if (r) await again(r, r.x + 186, r.x + 232, "ABCD1234:", /[A-D1-4]$/);
+    }
+  return {
+    runs,
+    sure:
+      page.runs.reduce((n, r) => n + r.sure, 0) / Math.max(1, page.runs.length),
+    // Kaşe ve imza hücresi: defterde tarihin sağı, sicil fişinde etiketin üstü.
+    signed: label
+      ? ink(page, label.x + 270, label.y - 12, label.x + 436, label.y + 46) >= 8
+      : slip
+        ? ink(page, slip.x - 56, slip.y - 58, slip.x + 88, slip.y - 14) >= 8
+        : undefined,
+  };
+}
+export async function readDiary(data: Buffer, period?: Period) {
   const pdf = await open(data);
   try {
-    const pages: string[] = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      pages.push(content.items.map((x) => ("str" in x ? x.str : "")).join(" "));
-      page.cleanup();
-    }
-    return excerpts(pages);
+    if (pdf.numPages > 60) throw Error("Defter en çok 60 sayfa olabilir.");
+    const sheets: Sheet[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) sheets.push(await sheet(pdf, i));
+    return diary(sheets, period);
   } finally {
     await pdf.loadingTask.destroy();
+  }
+}
+export async function slip(
+  data: Buffer,
+  ext: string,
+  app: Period & { no: string },
+) {
+  if (ext !== "pdf") {
+    const s = await recognize(data);
+    return readSlip(s.runs, app, s.signed);
+  }
+  const pdf = await open(data);
+  try {
+    const s = await sheet(pdf, 1);
+    return readSlip(s.runs, app, s.signed);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+// Görsel model varsa özet ondan, yoksa sayfaların kendi metninden çıkar.
+export async function summarize(data: Buffer, period?: Period) {
+  try {
+    return await notebook(data);
+  } catch {
+    const r = await readDiary(data, period);
+    return {
+      ...r,
+      flags: [
+        "Yerel model yanıt vermedi, satırlar defterden alındı.",
+        ...r.flags,
+      ],
+    };
   }
 }
 export async function notebook(data: Buffer) {

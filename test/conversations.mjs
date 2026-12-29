@@ -17,6 +17,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       STAJ_DB: ":memory:",
       OPENAI_API_KEY: "",
       SMTP_URL: "",
@@ -97,7 +98,7 @@ try {
     await p.getByRole("button", { name: "Giriş yap ↗" }).click();
     await p.locator("input[name=email]").fill(name + "@example.test");
     await p.locator("input[name=password]").fill(pass);
-    await p.locator("main form button").first().click();
+    await p.locator("main form button").last().click();
     await p.getByRole("button", { name: "Çıkış" }).waitFor();
   }
   const planner = await browser.newPage({
@@ -108,8 +109,9 @@ try {
   const start = await planner.locator("#takvim input[type=date]").inputValue();
   assert.ok(start);
   await planner.locator(".mast button").click();
+  await planner.locator("input[name=email]").fill("ogrenci1@example.test");
   await planner.locator("input[name=password]").fill("Demo-1");
-  await planner.locator("main form button").first().click();
+  await planner.locator("main form button").last().click();
   await planner.locator("input[name=start]").waitFor();
   assert.equal(await planner.locator("input[name=start]").inputValue(), start);
   await planner.locator("input[name=start]").fill("2026-08-03");

@@ -12,8 +12,9 @@ try {
   await page.screenshot({ path: "docs/mobil.png" });
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
   await page.getByRole("button", { name: "Giriş yap ↗" }).click();
+  await page.locator("input[name=email]").fill("ogrenci1@example.test");
   await page.locator("input[name=password]").fill("Demo-1");
-  await page.locator("form button").first().click();
+  await page.locator("main form button").last().click();
   await page
     .getByText("Yeni başvuru", { exact: false })
     .first()
@@ -24,7 +25,7 @@ try {
   await page.getByRole("button", { name: "Giriş yap ↗" }).click();
   await page.locator("input[name=email]").fill("hoca@example.test");
   await page.locator("input[name=password]").fill("Demo-hoca");
-  await page.locator("form button").first().click();
+  await page.locator("main form button").last().click();
   await page.getByLabel("Onaylıları seç").waitFor({ timeout: 9000 });
   await page.locator(".recordToggle[aria-expanded]").first().click();
   await page.waitForTimeout(1200);

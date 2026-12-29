@@ -20,6 +20,7 @@ const app = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       ADVISOR_SYNC_DIR: dir,
       STAJ_DB: join(dir, "test.sqlite"),
       SMTP_URL: "",

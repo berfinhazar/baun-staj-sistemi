@@ -1,0 +1,35 @@
+# Gerçek kullanım
+
+## Hesaplar
+
+- İlk başkan hesabı, sunucunun ekranında yazan kurulum koduyla açılır. Kod bir kez kullanılır.
+- Dışarıdan kayıt olan herkes öğrencidir. Komisyon yetkisini yalnız başkan verir.
+- Eklenen üyeye bir geçici parola gösterilir. Üye ilk girişte kendi parolasını belirler.
+- `SMTP_URL` ve `MAIL_FROM` tanımlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Tanımlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
+- Parola en az 10 karakterdir. Değişince diğer oturumlar kapanır.
+
+## Şifreleme ve yedek
+
+Veritabanının tamamı AES-256 ile şifrelidir. Belgeler de bu dosyanın içindedir. Eski, şifresiz bir `staj.sqlite` varsa ilk açılışta yerinde şifrelenir.
+
+Anahtar ilk açılışta `staj.sqlite.key` dosyasına yazılır. Veritabanıyla aynı klasörde kalırsa klasörü ele geçiren ikisini de alır. Gerçek kullanımda anahtarı `STAJ_KEY` ile verin veya `STAJ_KEY_FILE` ile başka bir yere taşıyın. **Anahtar kaybolursa veri açılamaz.** Ayrı bir yerde kopyasını saklayın.
+
+`npm run backup` şifreli bir kopya oluşturur. Silinen bir öğrencinin verisi eski yedeklerde kalır, yedekleri de düzenli silin.
+
+## Veri silme
+
+- Onaylanmış stajı olmayan öğrenci hesabını Ayarlar’dan hemen siler.
+- Onaylanmış stajı olanın talebi başkana gider. Başkan siler veya gerekçesini yazarak reddeder. Son yanıt günü talepten 30 gün sonradır (KVKK md. 13).
+- Saklama süresi stajın bittiği yılın sonunda başlar. Dolan kayıtlar Ayarlar’da listelenir, başkan onaylamadan silinmez.
+- Silme kaydında yalnız sayı ve gerekçe türü bulunur, ad bulunmaz.
+
+**5 yıl bir varsayımdır.** Bölümün staj yönergesinde ve bulunan üniversite belgelerinde staj evrakı için bir saklama süresi yazmıyor. Üniversitenin saklama planındaki süre öğrenilince Ayarlar’dan değiştirin.
+
+## İnternete açmadan önce
+
+1. Uygulama yalnız `127.0.0.1` adresini dinler. Önüne HTTPS sağlayan bir ters vekil sunucu koyun ve `X-Forwarded-Proto` ile `X-Forwarded-For` başlıklarını iletin.
+2. `STAJ_KEY` değerini ayarlayın, yedeği ve geri yüklemeyi deneyin.
+3. SMTP’yi açın. Böylece e-posta adresleri doğrulanır.
+4. `OPENAI_API_KEY` boş kalsın.
+5. Ayarlar’dan örnek kayıtları silin ve büro adresini girin.
+6. Aydınlatma metnini üniversitenin hukuk veya KVKK birimine onaylatın.
