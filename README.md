@@ -3,15 +3,21 @@
 İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır. 
 **Canlı site: https://baunstaj.onrender.com**
 
+> **İlk giriş 5 dakika sürebilir.** Site ücretsiz sunucuda çalışır ve kullanılmadığında uyur. Sayfa açılana kadar bekleyin, sonrasında normal hızda çalışır.
+
+1. **Giriş yap** sayfasını açın.
+2. **Komisyon başkanı koduyla gir** düğmesine basıp kodu yazın. Kod hocaya ayrıca iletilir.
+3. Kodsuz denemek için aynı sayfanın sağındaki **Hoca olarak gir** düğmesine basın. Kurgu kayıtlar açılır.
+
 ![Ana sayfa](docs/merkez.png)
 
 | Nasıl denenir | Nereden |
 |---|---|
 | Parolasız, kurgu kayıtlarla | Giriş yap sayfasının sağındaki **Hoca olarak gir** ve **Öğrenci olarak gir** düğmeleri. Doğrudan adresi [baunstaj-demo.onrender.com](https://baunstaj-demo.onrender.com) |
 | Öğrenci hesabıyla | **Kayıt ol**. Doğrulama kodu e-postayla gelir. |
-| Komisyon başkanı olarak | **Komisyon başkanı koduyla gir**. Kod depoda yazmaz, proje sahibi verir. |
+| Komisyon başkanı olarak | **Komisyon başkanı koduyla gir**. Kod depoda yazmaz. |
 
-Site ücretsiz sunucuda çalışır. 15 dakika kullanılmazsa uyur, sonraki ilk açılış yaklaşık bir dakika sürer. Taranmış belge okuma da birkaç dakika sürebilir. Kurgu olmayan belge veya kişisel bilgi yüklemeyin.
+Taranmış belge okuma birkaç dakika sürebilir. Kurgu olmayan belge veya kişisel bilgi yüklemeyin.
 
 Bu bir ders projesidir, üniversitenin resmî sitesi değildir. Gerçek öğrenci verisiyle açmadan önce [gerçek kullanım](docs/11-gercek-kullanim.md) sayfasındaki adımları tamamlayın.
 
