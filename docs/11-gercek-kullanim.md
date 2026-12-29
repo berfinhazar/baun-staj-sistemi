@@ -4,12 +4,10 @@
 
 - İlk başkan hesabı, sunucunun ekranında yazan kurulum koduyla açılır. Kod bir kez kullanılır.
 - Dışarıdan kayıt olan herkes öğrencidir. Komisyon yetkisini yalnız başkan verir.
-- Hoca giriş sayfasında **Komisyon → İlk kez giriyorum** ile adını ve e-postasını yazar. Başkan Ayarlar → Hesaplar’da isteği onaylar ve yetkiyi seçer. Başkan istek beklemeden de davet edebilir.
-- Onaydan sonra 7 gün geçerli, tek kullanımlık kod hocanın kendi adresine gider. Hoca **Davet kodum var** ile parolasını belirler. Kod başka adresle çalışmaz. E-posta kapalıysa kod başkana gösterilir, başkan elden verir.
-- Üniversite uzantısı tek başına yetki vermez. `@baun.edu.tr` öğrencilere de veriliyor ([kaynak](https://edremitmyo.balikesir.edu.tr/en/student-email-services)). Kararı kişiyi tanıyan başkan verir.
+- **Hoca girişi:** Ana sayfadaki ve giriş sayfasındaki düğmeyle tek tıkla komisyon başkanı olarak girilir. Bu giriş ayrı veritabanındaki örnek kayıtları açar, gerçek öğrenci kayıtlarına ulaşmaz.
+- Gerçek kayıtlarla çalışacak komisyon üyesini başkan Ayarlar → Hesaplar’dan ekler. Geçici parola bir kez gösterilir, üye ilk girişte kendi parolasını belirler.
 - **E-posta bağlama:** Ayarlar → E-posta gönderimi. Gmail için 2 Adımlı Doğrulama ve [uygulama şifresi](https://myaccount.google.com/apppasswords) gerekir. Kişisel Gmail’den gerçek öğrencilerin EK-3 tablosu gönderilmemelidir.
 - E-posta bağlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Bağlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
-- **Demo hesabı:** Giriş sayfasındaki demo düğmeleri gerçek sistemde hesap açmaz. Ayrı süreçteki, ayrı veritabanlı demo alanına götürür. Gerçek komisyon hesaplarına yalnız parolayla girilir.
 - Parola en az 10 karakterdir. Değişince diğer oturumlar kapanır.
 
 ## Şifreleme ve yedek

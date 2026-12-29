@@ -50,7 +50,7 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Telegram ve e-posta yalnız “yeni bildiriminiz var” diyordu | Sonuç cümlesi gider. Ad, firma, gerekçe ve soru metni gitmez |
 | Öğretim elemanı görüşü kaydedilemiyordu (md. 7/f) | Komisyon, bölüm başkanı onayıyla görüş ekler |
 | `03 08 2026` tarihi kabul ediliyordu (Tarih biçimi kuralı) | Nokta, eğik çizgi veya tire gerekir. Taramada kaybolan nokta komisyona kalır |
-| Komisyon üyesinin kimliği doğrulanmıyordu | Başkan davet eder. Tek kullanımlık kod kişinin kendi adresine gider |
+| Hocanın inceleme girişi dağınıktı | Tek tıkla komisyon başkanı girişi, 15 örnek kayıt ve kısa yol |
 | E-posta yalnız sunucu dosyasından ayarlanıyordu | Ayarlar → E-posta gönderimi. Deneme iletisi gitmeden kaydedilmez |
 
 ## Kalanlar

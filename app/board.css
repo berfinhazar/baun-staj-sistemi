@@ -658,14 +658,6 @@ label > input[type="checkbox"] {
 .demoBar a:hover {
   color: #000;
 }
-.demoEntry {
-  margin-top: 26px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.demoEntry h3 {
-  margin: 0 0 6px;
-}
 .demoRoles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -895,20 +887,56 @@ p.good {
 .deskMain .chatLog {
   padding-top: 18px;
 }
-.sides {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 18px;
+.tour {
+  margin-bottom: 24px;
+  padding: 18px 24px;
+  background: #fff;
   border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tour summary {
+  font-weight: 600;
+}
+.tour ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px 28px;
+  margin: 14px 0 4px;
+  padding-left: 20px;
+}
+.tour li button {
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tour li small {
+  display: block;
+  margin-top: 3px;
+}
+.signIn .chairEntry {
+  margin-bottom: 26px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.chairEntry a.button {
+  text-align: center;
+}
+.chairEntry .light {
+  margin-top: 10px;
+}
+
+.heroActions a.chairLink {
+  order: -1;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 0;
   border-radius: 8px;
+  background: #fff;
+  color: #002b4f;
+  font-weight: 600;
 }
-.sides button {
-  background: none;
-  color: inherit;
-}
-.sides button[aria-pressed="true"] {
-  background: var(--navy);
-  color: #fff;
+.heroActions a.chairLink:hover {
+  background: #e6f4f3;
 }

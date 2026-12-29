@@ -187,7 +187,7 @@ async function plainServer() {
   await post(me, "", "forgot", { email: student.email }, false);
 
   for (const a of [
-    "staffInvite",
+    "staffAdd",
     "mailbox",
     "mailTest",
     "mailOff",
@@ -245,48 +245,26 @@ async function plainServer() {
   });
   assert.equal((await state(me, t)).user.must, 0);
 
-  // E-posta kapalıyken davet kodu başkana gösterilir. Başka adresle çalışmaz.
-  const member = {
+  const staff = await post(me, chair, "staffAdd", {
     name: "Üye Deneme",
     email: "uye@okul.example",
-    password: "kirmizi-cati-55",
-    informed: "on",
-  };
-  await post(me, "", "staffRequest", member);
-  await post(me, "", "staffRequest", member);
-  const wants = (await state(me, chair)).staff;
-  assert.equal(wants.length, 1);
-  assert.equal(wants[0].invited, 0);
-  await post(me, "", "staffJoin", { ...member, code: "" }, false);
-  const staff = await post(me, chair, "staffInvite", {
-    email: member.email,
-    name: member.name,
     role: "member",
   });
-  assert.match(staff.code, /^\w{4}-\w{4}-\w{4}$/);
-  await post(
-    me,
-    "",
-    "staffJoin",
-    { ...member, email: "baska@okul.example", code: staff.code },
-    false,
-  );
-  await post(me, "", "staffJoin", { ...member, code: "yanlis" }, false);
   const m = (
-    await post(me, "", "staffJoin", {
-      ...member,
-      role: "chair",
-      code: staff.code,
+    await post(me, "", "login", {
+      email: "uye@okul.example",
+      password: staff.password,
     })
   ).cookie;
-  await post(me, "", "staffJoin", { ...member, code: staff.code }, false);
-  assert.equal((await state(me, m)).user.admin, 2);
-  assert.equal((await state(me, m)).staff, undefined);
+  await post(me, m, "password", {
+    current: staff.password,
+    password: "kirmizi-cati-55",
+  });
   const seen = await state(me, m);
   assert.equal(seen.lead, true);
   assert.equal(seen.accounts, undefined);
   for (const a of [
-    "staffInvite",
+    "staffAdd",
     "mailbox",
     "mailTest",
     "mailOff",
@@ -408,24 +386,6 @@ async function mailServer() {
   assert.equal((await state(me, chair)).samples, 1);
   await post(me, chair, "removeSamples");
   assert.equal((await state(me, chair)).samples, 0);
-  // Davet kodu yalnız kişinin e-postasına gider, başkana gösterilmez.
-  const teacher = {
-    name: "Hoca Deneme",
-    email: "hoca@okul.example",
-    password: "kirmizi-cati-55",
-    informed: "on",
-  };
-  message = "";
-  const invited = await post(me, chair, "staffInvite", {
-    ...teacher,
-    role: "chair",
-  });
-  assert.equal(invited.code, undefined);
-  assert.match(message, /To: hoca@okul\.example/);
-  const key = message.match(/kodunuz (\w{4}-\w{4}-\w{4})/)[1];
-  const h = (await post(me, "", "staffJoin", { ...teacher, code: key })).cookie;
-  assert.equal((await state(me, h)).user.admin, 1);
-
   // Hesap ancak deneme iletisi giderse kaydedilir. Şifre geri dönmez.
   const box = {
     user: "gonderen@okul.example",

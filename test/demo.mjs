@@ -103,8 +103,8 @@ try {
   // Demo her aşamadan örnek gösterir.
   let v = await state(D, hoca);
   const of = (id) => v.rows.find((r) => r.id === id);
-  assert.equal(v.rows.length, 13);
-  assert.ok(new Set(v.rows.map((r) => r.status)).size >= 9);
+  assert.equal(v.rows.length, 15);
+  assert.ok(new Set(v.rows.map((r) => r.status)).size >= 11);
   assert.equal(v.questions.length, 4);
   assert.deepEqual(v.results, [{ due: "2026-12-20", n: 2 }]);
 

@@ -5,7 +5,6 @@ export type Reply = {
   error?: string;
   verify?: boolean;
   password?: string;
-  code?: string;
   email?: string;
 } | void;
 export type Send = (
@@ -85,78 +84,59 @@ const titles = {
   verify: "E-postanı doğrula",
   reset: "Yeni parola belirle",
   setup: "İlk kurulum",
-  staffJoin: "Komisyon hesabı aç",
-  staffRequest: "Komisyon yetkisi iste",
 };
 type Mode = keyof typeof titles;
 export function SignIn({ v, send }: { v: View; send: Send }) {
   const [mode, go] = useState<Mode>(v.setup ? "setup" : "login"),
-    [email, keep] = useState(""),
-    [office, side] = useState(false);
+    [email, keep] = useState("");
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const out = await send(mode, 0, new FormData(e.currentTarget));
     if (!out || out.error) return;
     if (out.verify) go("verify");
     else if (mode === "forgot") go("reset");
-    else if (mode === "staffRequest") go("login");
   };
   const link = (to: Mode, text: string) => (
     <button type="button" className="link" onClick={() => go(to)}>
       {text}
     </button>
   );
-  const making = ["register", "setup", "staffJoin"].includes(mode);
+  const making = mode === "register" || mode === "setup";
   if (v.guest)
     return (
       <article className="narrow signIn">
-        <h2>Demo hesabı seç</h2>
+        <h2>Giriş yap</h2>
         <p>
-          Parola gerekmez. Her iki hesapta da yalnız kurgu kayıtlar bulunur ve
-          değişiklikler gerçek sistemi etkilemez.
+          Parola gerekmez. Sistemin bütün özellikleri örnek kayıtlarla açıktır.
         </p>
         <div className="demoRoles">
           <button onClick={() => visit(send, "chair")}>
-            Hoca olarak incele
+            Komisyon başkanı (hoca)
           </button>
           <button className="light" onClick={() => visit(send, "student")}>
-            Öğrenci olarak incele
+            Örnek öğrenci
           </button>
         </div>
       </article>
     );
   return (
     <article className="narrow signIn">
-      <h2>{titles[mode]}</h2>
-      {mode === "login" && (
-        <div className="sides" role="group" aria-label="Kim giriş yapıyor">
-          {[false, true].map((x) => (
-            <button
-              type="button"
-              key={String(x)}
-              aria-pressed={office === x}
-              onClick={() => side(x)}
-            >
-              {x ? "Komisyon" : "Öğrenci"}
-            </button>
-          ))}
-        </div>
+      {v.demoUrl && mode === "login" && (
+        <section className="chairEntry">
+          <h2>Komisyon girişi</h2>
+          <p>
+            Parola gerekmez. Sistemin tamamı, her aşamadan örnek kayıtlarla
+            hazırdır.
+          </p>
+          <a className="button" href={v.demoUrl + "/#hoca"}>
+            Komisyon başkanı (hoca) olarak gir
+          </a>
+          <a className="button light" href={v.demoUrl + "/#ogrenci"}>
+            Örnek öğrenci olarak gir
+          </a>
+        </section>
       )}
-      {mode === "login" && office && (
-        <p>Komisyon başkanı ve üyeleri kendi e-postasıyla girer.</p>
-      )}
-      {mode === "staffJoin" && (
-        <p>
-          Komisyon başkanının size verdiği veya e-postanıza gelen davet kodunu
-          yazın. Kod yalnız davet edilen adresle çalışır.
-        </p>
-      )}
-      {mode === "staffRequest" && (
-        <p>
-          İsteğiniz komisyon başkanına gider. Başkan sizi tanıyıp onaylayınca
-          davet kodu bu adrese gönderilir. Üniversite adresinizi kullanın.
-        </p>
-      )}
+      <h2>{mode === "login" ? "Kendi hesabınla gir" : titles[mode]}</h2>
       {mode === "setup" && (
         <p>
           Komisyon başkanı hesabını açın. Kurulum kodu, uygulamanın çalıştığı
@@ -165,8 +145,8 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
       )}
       {mode === "register" && (
         <p>
-          Yalnız öğrenciler buradan kayıt olur. Komisyon üyeleri giriş
-          sayfasındaki Komisyon bölümünü kullanır.
+          Komisyon üyeleri buradan kayıt olmaz. Hesaplarını komisyon başkanı
+          açar.
         </p>
       )}
       {["verify", "reset"].includes(mode) && (
@@ -185,13 +165,7 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
               <input name="code" required inputMode="numeric" />
             </label>
           )}
-          {mode === "staffJoin" && (
-            <label>
-              Davet kodu
-              <input name="code" required autoComplete="one-time-code" />
-            </label>
-          )}
-          {(making || mode === "staffRequest") && (
+          {making && (
             <label>
               Ad soyad
               <input name="name" required maxLength={80} autoComplete="name" />
@@ -231,9 +205,7 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
               />
             </label>
           )}
-          {["login", "register", "reset", "setup", "staffJoin"].includes(
-            mode,
-          ) && (
+          {["login", "register", "reset", "setup"].includes(mode) && (
             <Password
               label={mode === "reset" ? "Yeni parola" : "Parola"}
               fresh={mode !== "login"}
@@ -260,8 +232,6 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
                 verify: "Doğrula",
                 reset: "Parolayı kaydet",
                 setup: "Hesabı oluştur",
-                staffJoin: "Hesabı oluştur",
-                staffRequest: "İsteği gönder",
               }[mode]
             }
           </button>
@@ -270,14 +240,7 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
       <p className="row">
         {mode === "login" ? (
           <>
-            {office ? (
-              <>
-                {link("staffJoin", "Davet kodum var")}
-                {link("staffRequest", "İlk kez giriyorum")}
-              </>
-            ) : (
-              link("register", "Hesabım yok, kayıt ol")
-            )}
+            {link("register", "Hesabım yok, kayıt ol")}
             {link("forgot", "Parolamı unuttum")}
           </>
         ) : (
@@ -285,23 +248,6 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
         )}
         {v.setup && mode === "login" && link("setup", "İlk kurulum")}
       </p>
-      {v.demoUrl && mode === "login" && (
-        <section className="demoEntry">
-          <h3>Demo hesabı</h3>
-          <p>
-            Sistemi incelemek için parola gerekmez. Demo, yalnız kurgu
-            kayıtların bulunduğu ayrı bir alandır.
-          </p>
-          <div className="demoRoles">
-            <a className="button" href={v.demoUrl + "/#hoca"}>
-              Hoca olarak incele
-            </a>
-            <a className="button light" href={v.demoUrl + "/#ogrenci"}>
-              Öğrenci olarak incele
-            </a>
-          </div>
-        </section>
-      )}
     </article>
   );
 }
@@ -339,8 +285,8 @@ export function DemoBar({ v, send }: { v: View; send: Send }) {
   return (
     <div className="demoBar" role="note">
       <p>
-        <b>Demo hesabı</b> Buradaki kişiler, belgeler ve sorular kurgudur.
-        Gerçek kayıtlardan ayrıdır. Gerçek belge yüklemeyin.
+        <b>Örnek kayıtlar</b> Bütün özellikler açık. Kişiler ve belgeler
+        kurgudur, gerçek belge yüklemeyin.
       </p>
       <div className="row">
         {v.user && (
@@ -361,7 +307,7 @@ export function DemoBar({ v, send }: { v: View; send: Send }) {
             </button>
           </>
         )}
-        {v.home && <a href={v.home}>Gerçek siteye dön</a>}
+        {v.home && <a href={v.home}>Giriş sayfasına dön</a>}
       </div>
     </div>
   );
@@ -408,27 +354,7 @@ export function MyData({ v, send }: { v: View; send: Send }) {
     </article>
   );
 }
-const origin = (email: string) =>
-  /@balikesir\.edu\.tr$/i.test(email)
-    ? "Üniversite adresi"
-    : /@baun\.edu\.tr$/i.test(email)
-      ? "Dikkat, öğrencilere verilen adres uzantısı"
-      : "Üniversite dışı adres";
 function Issued({ reply }: { reply: Reply }) {
-  if (reply?.code)
-    return (
-      <div className="warning" role="status">
-        <b>Davet kodu · {reply.email}</b>
-        <p>
-          <code>{reply.code}</code>
-        </p>
-        <p>
-          E-posta gönderimi kapalı olduğu için kodu kişiye kendiniz verin. Kim
-          olduğundan emin değilseniz vermeyin. Kod 7 gün geçerlidir ve bir daha
-          gösterilmez.
-        </p>
-      </div>
-    );
   if (!reply?.password) return null;
   return (
     <div className="warning" role="status">
@@ -471,14 +397,10 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
     <article className="wide">
       <h3>Hesaplar</h3>
       <p>
-        Öğrenciler kendi hesabını açar. Komisyona yalnız sizin davet ettiğiniz
-        kişi girebilir.{" "}
-        {v.mail
-          ? "Davet kodu kişinin e-postasına gider."
-          : "E-posta kapalıyken davet kodu size gösterilir."}
+        Öğrenciler kendi hesabını açar. Komisyon üyelerini buradan eklersiniz.
       </p>
       <Issued reply={issued} />
-      <form className="uploadLine" onSubmit={run("staffInvite")}>
+      <form className="uploadLine" onSubmit={run("staffAdd")}>
         <label>
           Ad soyad
           <input name="name" required maxLength={80} />
@@ -494,51 +416,8 @@ export function Accounts({ v, send }: { v: View; send: Send }) {
             <option value="chair">Komisyon başkanı</option>
           </select>
         </label>
-        <button>Davet et</button>
+        <button>Üye ekle</button>
       </form>
-      {(v.staff || []).map((s) => (
-        <div className={s.invited ? "result" : "warning"} key={s.email}>
-          <b>
-            {s.invited
-              ? s.late
-                ? "Davetin süresi doldu"
-                : "Davet edildi"
-              : "Yetki istiyor"}{" "}
-            · {s.name || s.email}
-          </b>
-          <p>
-            {s.email} · {origin(s.email)}
-            {!s.invited &&
-              ". Bu kişinin gerçekten komisyonda olduğundan emin olmadan onaylamayın."}
-          </p>
-          <form className="uploadLine" onSubmit={run("staffInvite")}>
-            <input type="hidden" name="email" value={s.email} />
-            <input type="hidden" name="name" value={s.name} />
-            <label className="short">
-              Yetki
-              <select
-                name="role"
-                defaultValue={s.role === 1 ? "chair" : "member"}
-              >
-                <option value="member">Komisyon üyesi</option>
-                <option value="chair">Komisyon başkanı</option>
-              </select>
-            </label>
-            <button>{s.invited ? "Kodu yenile" : "Onayla ve davet et"}</button>
-            <button
-              type="button"
-              className="light"
-              onClick={() => {
-                const f = new FormData();
-                f.set("email", s.email);
-                void send("staffDecline", 0, f);
-              }}
-            >
-              {s.invited ? "Daveti iptal et" : "Reddet"}
-            </button>
-          </form>
-        </div>
-      ))}
       <input
         type="search"
         aria-label="Hesap ara"

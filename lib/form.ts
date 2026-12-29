@@ -121,7 +121,7 @@ export function readForm(runs: Run[], trustBlanks: boolean) {
         : "other";
   for (const [key, re] of [
     ["code", /^dokuman no/],
-    ["first", /^ilk yayin tarihi/],
+    ["first", /^ilk yayin( tarihi)?/],
     ["revDate", /^revizyon tarihi/],
     ["revision", /^revizyon no/],
     ["page", /^sayfa no/],
@@ -139,6 +139,12 @@ export function readForm(runs: Run[], trustBlanks: boolean) {
         .join(" ");
     f[key] = f[key].replace(/^[\s—–|_.-]+|[\s—–|_]+$/g, "");
     if (key === "page") f[key] = f[key].replace(/\s/g, "");
+    if (!trustBlanks) {
+      // Küçük puntoda 1/1 çoğu zaman VI veya I/I okunur.
+      if (/^(V|[1Il]\/)[1Il]$/.test(f[key]) && key === "page") f[key] = "1/1";
+      if (key === "first" || key === "revDate")
+        f[key] = f[key].match(/\d\d[./]\d\d[./]\d{4}/)?.[0] || "";
+    }
     // Taramadaki okuma hatası formun değiştirildiği anlamına gelmez.
     const shape = {
       code: /^KDYS\.FR\.\d+$/,

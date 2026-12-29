@@ -527,10 +527,6 @@ function officeView(me: number) {
       "SELECT id,name,no,email,admin,verified,created,(SELECT count(*) FROM apps WHERE owner=users.id) AS apps FROM users WHERE id!=? ORDER BY admin DESC,name",
       me,
     ),
-    staff: all(
-      "SELECT email,name,role,at,hash IS NOT NULL AS invited,until<? AS late FROM staff ORDER BY at DESC",
-      Date.now(),
-    ),
     mailbox: shownBox(),
     samples: demo
       ? 0
@@ -725,40 +721,11 @@ export async function POST(req: NextRequest) {
         "setup",
         "forgot",
         "password",
-        "staffRequest",
-        "staffJoin",
-        "staffInvite",
         "mailbox",
         "mailTest",
       ].includes(action)
     )
       return fail("Bu işlem demo alanında kapalı.", 403);
-    if (action === "staffRequest") {
-      if (accounts.limited("yetki:" + from, 5)) return fail(late, 429);
-      const problem = accounts.requestStaff(get("name"), email);
-      if (problem) return fail(problem);
-      return NextResponse.json({
-        ok: true,
-        message:
-          "İsteğiniz komisyon başkanına iletildi. Onaylanınca bu adrese davet kodu gönderilir.",
-      });
-    }
-    if (action === "staffJoin") {
-      if (accounts.limited(from, 30)) return fail(late, 429);
-      if (!get("informed"))
-        return fail("Aydınlatma metnini okuyup işaretleyin.");
-      const made: { error?: string; id?: number } = accounts.joinStaff(
-        get("code").replace(/\s/g, ""),
-        {
-          name: get("name"),
-          no: "",
-          email,
-          password: get("password"),
-          admin: 2,
-        },
-      );
-      return made.error ? fail(made.error) : signIn(req, made.id!);
-    }
     if (action === "register" || action === "setup") {
       if (accounts.limited(from, 30)) return fail(late, 429);
       if (!get("informed"))
@@ -1050,25 +1017,19 @@ export async function POST(req: NextRequest) {
         message: "Silme talebiniz komisyona iletildi.",
       });
     }
-    if (u.admin === 1 && action === "staffInvite") {
-      const made: { error?: string; code?: string } =
-        await accounts.inviteStaff(
-          email,
-          get("name"),
-          get("role") === "chair" ? 1 : 2,
-        );
-      if (made.error) return fail(made.error);
-      return NextResponse.json({
-        ok: true,
+    if (u.admin === 1 && action === "staffAdd") {
+      const password = accounts.temporary();
+      const account = {
+        name: get("name"),
+        no: "",
         email,
-        code: made.code,
-        message: "Davet kodu " + email + " adresine gönderildi.",
-      });
-    }
-    if (u.admin === 1 && action === "staffDecline") {
-      return run("DELETE FROM staff WHERE email=?", email).changes
-        ? success
-        : fail();
+        password,
+        admin: get("role") === "chair" ? 1 : 2,
+      };
+      const problem = accounts.invalid(account);
+      if (problem) return fail(problem);
+      if (!accounts.create(account, 1, 1)) return fail(accounts.taken);
+      return NextResponse.json({ ok: true, password, email });
     }
     if (u.admin === 1 && ["mailbox", "mailTest", "mailOff"].includes(action)) {
       if (accounts.limited("posta:" + u.id, 15)) return fail(late, 429);

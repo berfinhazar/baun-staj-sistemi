@@ -12,6 +12,7 @@ import { advice, bookNote, calendar, windowCheck } from "../lib/rules";
 import { catalog, documentURL } from "../lib/catalog";
 import { applyTerms, windows } from "../lib/rules";
 import { Slips } from "./Slips";
+import { Tour } from "./Tour";
 import { Mailbox } from "./Mailbox";
 import { Terms } from "./Terms";
 import { Conversation, Documents } from "./Conversation";
@@ -220,7 +221,6 @@ export default function Page() {
           "demoReset",
           "register",
           "setup",
-          "staffJoin",
           "verify",
           "reset",
           "apply",
@@ -244,11 +244,7 @@ export default function Page() {
         flash("Hesabınız ve verileriniz silindi.");
       } else if (out.verify || action === "forgot")
         flash("Kayıtlı adrese doğrulama kodu gönderildi.");
-      else if (
-        !out.password &&
-        !out.code &&
-        !["seen", "seenAll"].includes(action)
-      )
+      else if (!out.password && !["seen", "seenAll"].includes(action))
         flash(out.message || "İşlem kaydedildi.");
       await refresh();
       return out;
@@ -621,6 +617,11 @@ export default function Page() {
                       {admin ? "Komisyon paneli" : "Başvuru yap"}{" "}
                       <ArrowRight size={18} />
                     </button>
+                    {v.demoUrl && !v.user && (
+                      <a className="chairLink" href={v.demoUrl + "/#hoca"}>
+                        Hoca girişi <ArrowRight size={17} />
+                      </a>
+                    )}
                     <a href="#evrak">
                       Belgeleri indir <ArrowDown size={17} />
                     </a>
@@ -872,6 +873,24 @@ export default function Page() {
                 <button onClick={() => apply()}>+ Yeni başvuru</button>
               )}
             </div>
+            {v.guest && chair && (
+              <Tour
+                show={(k, id) => {
+                  select(k);
+                  choose([]);
+                  open(id);
+                  setTimeout(
+                    () =>
+                      document
+                        .querySelector(".records")
+                        ?.scrollIntoView({ behavior: "smooth" }),
+                    60,
+                  );
+                }}
+                nav={nav}
+                student={() => void visit(send, "student")}
+              />
+            )}
             {admin &&
               v.results?.map((x) => (
                 <p
@@ -1298,9 +1317,9 @@ export default function Page() {
             {!v.guest && <ChangePassword must={false} send={send} />}
             {chair && (
               <>
+                {!v.guest && <Mailbox v={v} send={send} />}
                 <Terms submit={submit} />
                 <Accounts v={v} send={send} />
-                {!v.guest && <Mailbox v={v} send={send} />}
                 <Retention v={v} send={send} submit={submit} />
                 <article>
                   <h3>Staj bürosu</h3>

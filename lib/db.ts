@@ -8,6 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import path from "node:path";
 import Database from "better-sqlite3-multiple-ciphers";
 import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import { samples, simulate } from "./documents";
@@ -145,7 +146,7 @@ CREATE TABLE IF NOT EXISTS reminders(app INTEGER,kind TEXT,at TEXT DEFAULT CURRE
 CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,reason TEXT,result TEXT);
 CREATE TABLE IF NOT EXISTS opinions(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEFAULT CURRENT_TIMESTAMP,who INTEGER,name TEXT,note TEXT);
 CREATE TABLE IF NOT EXISTS mailbox(id INTEGER PRIMARY KEY,host TEXT,port INTEGER,user TEXT,pass TEXT);
-CREATE TABLE IF NOT EXISTS staff(email TEXT PRIMARY KEY,name TEXT,role INTEGER,hash BLOB,until INTEGER,tries INTEGER DEFAULT 0,at TEXT DEFAULT CURRENT_TIMESTAMP);
+DROP TABLE IF EXISTS staff;
 CREATE TABLE IF NOT EXISTS codes(uid INTEGER,kind TEXT,hash BLOB,until INTEGER,tries INTEGER DEFAULT 0,PRIMARY KEY(uid,kind));
 CREATE TABLE IF NOT EXISTS setup(id INTEGER PRIMARY KEY,code TEXT);
 CREATE TABLE IF NOT EXISTS erasures(owner INTEGER PRIMARY KEY,at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -290,7 +291,12 @@ function syntheticId(i: number) {
 }
 // Demo alanında komisyonun her aşamayı görebileceği örnekler.
 const showcase = async () => {
-  const files = await samples;
+  const files = [...(await samples)];
+  const from = (name: string) =>
+    readFileSync(path.join(process.cwd(), "belgeler", "ornek", name));
+  // Taranmış örnek formlar ve bu formların gerçek ön kontrol sonuçları.
+  const reports = JSON.parse(from("basvuru/raporlar.json").toString());
+  files[10] = from("ornek-defter.pdf");
   const add = (app: number, kind: string, i: number) =>
     run(
       "INSERT INTO files(app,kind,ext,data) VALUES(?,?,'pdf',?)",
@@ -315,7 +321,15 @@ const showcase = async () => {
       })),
     });
   atomic(() => {
-    for (const i of [2, 3, 4, 5, 6, 7, 8]) {
+    for (let i = 1; i <= 15; i++) {
+      run(
+        "UPDATE files SET data=? WHERE app=? AND kind='Form'",
+        from("basvuru/" + i + ".pdf"),
+        i,
+      );
+      run("UPDATE apps SET report=? WHERE id=?", JSON.stringify(reports[i]), i);
+    }
+    for (const i of [2, 3, 4, 5, 6, 7, 8, 15]) {
       advance(i, "sent");
       if (i === 2) continue;
       add(i, "Onay", 0);
@@ -323,6 +337,12 @@ const showcase = async () => {
       if (i === 3) continue;
       add(i, "Defter", 10);
       advance(i, "book");
+      // Örnek defterin yerel OCR ile önceden çıkarılmış gerçek özeti.
+      run(
+        "INSERT OR REPLACE INTO books VALUES(?,?)",
+        i,
+        from("basvuru/defter.json").toString(),
+      );
       if (i <= 4) continue;
       if (i === 5) {
         advance(
@@ -335,14 +355,35 @@ const showcase = async () => {
       run("UPDATE apps SET received=1 WHERE id=?", i);
       add(i, "Sicil", 11);
       run("INSERT INTO slips VALUES(?,?)", i, grades("ABABA"));
+      if (i === 15) {
+        const day = new Date().toISOString().slice(0, 10);
+        const why = "Son beş günün günlük kaydı yetersiz.";
+        const answer = "Son haftanın kayıtları defterin ek sayfasında var.";
+        run(
+          "INSERT INTO outcomes(app,days,reason,at,objection,objected) VALUES(?,15,?,?,?,?)",
+          i,
+          why,
+          day,
+          answer,
+          day,
+        );
+        advance(i, "rejected", "15 iş günü kabul, 5 iş günü ret · " + why);
+        advance(i, "objected", answer);
+        continue;
+      }
       advance(i, "accepted");
       if (i === 6) continue;
       advance(i, "finalized");
       if (i === 8) advance(i, "done");
     }
-    const report = JSON.stringify(simulate(1));
-    add(13, "Form", 1);
-    run("UPDATE apps SET report=? WHERE id=13", report);
+    advance(
+      14,
+      "error",
+      reports[14].checks
+        .map((c: { message_to_student: string }) => c.message_to_student)
+        .filter(Boolean)
+        .join(" "),
+    );
     advance(13, "error", "Öğrenci imzası bulunamadı.");
     advance(13, "appeal", "İmzam formda var, açık renk kalemle atmıştım.");
     const ask = (
@@ -434,12 +475,17 @@ const seed = async () => {
         salt,
         scryptSync("Demo-" + (i || "hoca"), salt, 32),
       );
-      if (!i || i > 13) return;
+      if (!i || i > (guest ? 15 : 13)) return;
+      // 14. örnekte 25 iş günü var, ön kontrol geri çevirir.
+      const [start, end] =
+        i === 14 ? ["2026-07-20", "2026-08-21"] : ["2026-08-03", "2026-08-28"];
       run(
-        "INSERT INTO apps(id,owner,company,start,end,paid,status) VALUES(?,?,?,'2026-08-03','2026-08-28',0,'review')",
+        "INSERT INTO apps(id,owner,company,start,end,paid,status) VALUES(?,?,?,?,?,0,'review')",
         i,
         i + 1,
         ["Atlas", "Pera", "Liman", "Ahenk"][i % 4] + " Yazılım " + i,
+        start,
+        end,
       );
       run(
         "INSERT INTO files(app,kind,ext,data) VALUES(?,?,?,?),(?,?,?,?)",
@@ -454,8 +500,8 @@ const seed = async () => {
           {
             name,
             no: "202313709" + String(i).padStart(3, "0"),
-            start: "2026-08-03",
-            end: "2026-08-28",
+            start,
+            end,
             company:
               ["Atlas", "Pera", "Liman", "Ahenk"][i % 4] + " Yazılım " + i,
             ek3: {

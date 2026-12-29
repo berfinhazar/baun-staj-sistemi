@@ -124,14 +124,6 @@ export type View = {
   official?: boolean;
   erasure?: string;
   mailbox?: { user: string; fixed: boolean };
-  staff?: {
-    email: string;
-    name: string;
-    role: number;
-    at: string;
-    invited: number;
-    late: number;
-  }[];
   accounts?: {
     id: number;
     name: string;

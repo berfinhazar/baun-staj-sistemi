@@ -27,8 +27,8 @@ export function Mailbox({ v, send }: { v: View; send: Send }) {
         </>
       ) : (
         <p>
-          Kapalı. Bağlayınca doğrulama kodları, komisyon davetleri, bildirimler
-          ve büro tablosu e-postayla gider.
+          Kapalı. Bağlayınca doğrulama kodları, bildirimler ve büro tablosu
+          e-postayla gider.
         </p>
       )}
       <details open={!v.mailbox} key={String(!!v.mailbox)}>
