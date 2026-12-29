@@ -54,6 +54,8 @@ export function Notice({ demo, cloud }: { demo?: boolean; cloud?: boolean }) {
         modelle okunur, bulut yapay zekâ servisine gönderilmez. Komisyon üyeleri
         başvurunuzu görür. EK-3 bilgileriniz sigorta girişi için staj bürosuna
         gider. E-posta, Telegram ve telefon bildirimleri belge içeriği taşımaz.
+        E-posta bağlıysa bildirimler ve sorularınıza verilen yanıtlar
+        hesabınızın adresine de gider, bunu Ayarlar’dan kapatabilirsiniz.
       </p>
       <p>
         Ayarlar’dan verilerinizin kopyasını indirebilir ve silinmesini
@@ -101,153 +103,161 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
       {text}
     </button>
   );
+  const demo = v.demoUrl && mode === "login";
   const making = mode === "register" || mode === "setup";
   if (v.guest)
     return (
       <article className="narrow signIn">
-        <h2>Giriş yap</h2>
+        <h2>Demo hesabı seç</h2>
         <p>
-          Parola gerekmez. Sistemin bütün özellikleri örnek kayıtlarla açıktır.
+          Parola gerekmez. Sistemin bütün özellikleri kurgu kayıtlarla açıktır.
         </p>
         <div className="demoRoles">
-          <button onClick={() => visit(send, "chair")}>
-            Komisyon başkanı (hoca)
-          </button>
+          <button onClick={() => visit(send, "chair")}>Hoca olarak gir</button>
           <button className="light" onClick={() => visit(send, "student")}>
-            Örnek öğrenci
+            Öğrenci olarak gir
           </button>
         </div>
       </article>
     );
   return (
-    <article className="narrow signIn">
-      {v.demoUrl && mode === "login" && (
-        <section className="chairEntry">
-          <h2>Komisyon girişi</h2>
+    <article className={"narrow signIn" + (demo ? " withDemo" : "")}>
+      <section>
+        <h2>{titles[mode]}</h2>
+        {mode === "setup" && (
           <p>
-            Parola gerekmez. Sistemin tamamı, her aşamadan örnek kayıtlarla
-            hazırdır.
+            Komisyon başkanı hesabını açın. Kurulum kodu, uygulamanın çalıştığı
+            sunucunun ekranında yazar.
           </p>
+        )}
+        {mode === "register" && (
+          <p>
+            Komisyon üyeleri buradan kayıt olmaz. Hesaplarını komisyon başkanı
+            açar.
+          </p>
+        )}
+        {["verify", "reset"].includes(mode) && (
+          <p>E-postana gelen 6 haneli kodu yaz. Kod 30 dakika geçerlidir.</p>
+        )}
+        {mode === "forgot" && !v.mail ? (
+          <p>
+            Bu sunucuda e-posta kapalı. Staj komisyonuna başvur, sana geçici bir
+            parola verilir. İlk girişte kendi parolanı belirlersin.
+          </p>
+        ) : (
+          <form onSubmit={submit} key={mode}>
+            {mode === "setup" && (
+              <label>
+                Kurulum kodu
+                <input name="code" required inputMode="numeric" />
+              </label>
+            )}
+            {making && (
+              <label>
+                Ad soyad
+                <input
+                  name="name"
+                  required
+                  maxLength={80}
+                  autoComplete="name"
+                />
+              </label>
+            )}
+            {mode === "register" && (
+              <label>
+                Öğrenci numarası
+                <input
+                  name="no"
+                  required
+                  inputMode="numeric"
+                  pattern="\d{12}"
+                  title="12 rakam"
+                />
+              </label>
+            )}
+            <label>
+              E-posta
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                name="email"
+                value={email}
+                onChange={(e) => keep(e.target.value)}
+              />
+            </label>
+            {["verify", "reset"].includes(mode) && (
+              <label>
+                Doğrulama kodu
+                <input
+                  name="code"
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                />
+              </label>
+            )}
+            {["login", "register", "reset", "setup"].includes(mode) && (
+              <Password
+                label={mode === "reset" ? "Yeni parola" : "Parola"}
+                fresh={mode !== "login"}
+              />
+            )}
+            {making && (
+              <>
+                <details>
+                  <summary>Aydınlatma metni</summary>
+                  <Notice demo={v.demo} cloud={!!v.chatModel} />
+                </details>
+                <label className="tick">
+                  <input name="informed" type="checkbox" required /> Aydınlatma
+                  metnini okudum.
+                </label>
+              </>
+            )}
+            <button>
+              {
+                {
+                  login: "Giriş yap",
+                  register: "Hesap aç",
+                  forgot: "Kod gönder",
+                  verify: "Doğrula",
+                  reset: "Parolayı kaydet",
+                  setup: "Hesabı oluştur",
+                }[mode]
+              }
+            </button>
+          </form>
+        )}
+        <p className="row">
+          {mode === "login" ? (
+            <>
+              {link("register", "Hesabım yok, kayıt ol")}
+              {link("forgot", "Parolamı unuttum")}
+            </>
+          ) : (
+            link("login", "Girişe dön")
+          )}
+          {v.setup && mode === "login" && link("setup", "İlk kurulum")}
+        </p>
+      </section>
+      {demo && (
+        <section className="demoSide">
+          <p className="warning" role="note">
+            Bu bir demo hesaptır. Kişisel bilgilerinizi paylaşmayın.
+          </p>
+          <h2>Demo hesabı</h2>
           <a className="button" href={v.demoUrl + "/#hoca"}>
-            Komisyon başkanı (hoca) olarak gir
+            Hoca olarak gir
           </a>
           <a className="button light" href={v.demoUrl + "/#ogrenci"}>
-            Örnek öğrenci olarak gir
+            Öğrenci olarak gir
           </a>
+          <small>
+            Parola gerekmez. Hoca, komisyon başkanı yetkisiyle girer.
+          </small>
         </section>
       )}
-      <h2>{mode === "login" ? "Kendi hesabınla gir" : titles[mode]}</h2>
-      {mode === "setup" && (
-        <p>
-          Komisyon başkanı hesabını açın. Kurulum kodu, uygulamanın çalıştığı
-          sunucunun ekranında yazar.
-        </p>
-      )}
-      {mode === "register" && (
-        <p>
-          Komisyon üyeleri buradan kayıt olmaz. Hesaplarını komisyon başkanı
-          açar.
-        </p>
-      )}
-      {["verify", "reset"].includes(mode) && (
-        <p>E-postana gelen 6 haneli kodu yaz. Kod 30 dakika geçerlidir.</p>
-      )}
-      {mode === "forgot" && !v.mail ? (
-        <p>
-          Bu sunucuda e-posta kapalı. Staj komisyonuna başvur, sana geçici bir
-          parola verilir. İlk girişte kendi parolanı belirlersin.
-        </p>
-      ) : (
-        <form onSubmit={submit} key={mode}>
-          {mode === "setup" && (
-            <label>
-              Kurulum kodu
-              <input name="code" required inputMode="numeric" />
-            </label>
-          )}
-          {making && (
-            <label>
-              Ad soyad
-              <input name="name" required maxLength={80} autoComplete="name" />
-            </label>
-          )}
-          {mode === "register" && (
-            <label>
-              Öğrenci numarası
-              <input
-                name="no"
-                required
-                inputMode="numeric"
-                pattern="\d{12}"
-                title="12 rakam"
-              />
-            </label>
-          )}
-          <label>
-            E-posta
-            <input
-              type="email"
-              required
-              autoComplete="username"
-              name="email"
-              value={email}
-              onChange={(e) => keep(e.target.value)}
-            />
-          </label>
-          {["verify", "reset"].includes(mode) && (
-            <label>
-              Doğrulama kodu
-              <input
-                name="code"
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-              />
-            </label>
-          )}
-          {["login", "register", "reset", "setup"].includes(mode) && (
-            <Password
-              label={mode === "reset" ? "Yeni parola" : "Parola"}
-              fresh={mode !== "login"}
-            />
-          )}
-          {making && (
-            <>
-              <details>
-                <summary>Aydınlatma metni</summary>
-                <Notice demo={v.demo} cloud={!!v.chatModel} />
-              </details>
-              <label className="tick">
-                <input name="informed" type="checkbox" required /> Aydınlatma
-                metnini okudum.
-              </label>
-            </>
-          )}
-          <button>
-            {
-              {
-                login: "Giriş yap",
-                register: "Hesap aç",
-                forgot: "Kod gönder",
-                verify: "Doğrula",
-                reset: "Parolayı kaydet",
-                setup: "Hesabı oluştur",
-              }[mode]
-            }
-          </button>
-        </form>
-      )}
-      <p className="row">
-        {mode === "login" ? (
-          <>
-            {link("register", "Hesabım yok, kayıt ol")}
-            {link("forgot", "Parolamı unuttum")}
-          </>
-        ) : (
-          link("login", "Girişe dön")
-        )}
-        {v.setup && mode === "login" && link("setup", "İlk kurulum")}
-      </p>
     </article>
   );
 }
@@ -285,8 +295,8 @@ export function DemoBar({ v, send }: { v: View; send: Send }) {
   return (
     <div className="demoBar" role="note">
       <p>
-        <b>Örnek kayıtlar</b> Bütün özellikler açık. Kişiler ve belgeler
-        kurgudur, gerçek belge yüklemeyin.
+        <b>Bu bir demo hesaptır.</b> Kişisel bilgilerinizi paylaşmayın, gerçek
+        belge yüklemeyin.
       </p>
       <div className="row">
         {v.user && (

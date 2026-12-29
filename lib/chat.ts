@@ -6,6 +6,7 @@ import {
   lateApplication,
   internshipTopic,
   outsideReply as outOfScope,
+  mailbox,
 } from "./services";
 import { faq } from "./shared";
 import { similarity } from "./similar";
@@ -33,7 +34,7 @@ export const personal = (s: string) =>
     s.replace(/adım adım/giu, ""),
   );
 
-function named(owner: number, text: string) {
+export function named(owner: number, text: string) {
   const inside = new Set(normalize(text).split(" "));
   const common = new Set(
     "yazilim bilisim teknoloji teknolojileri bilgisayar muhendislik sanayi ticaret limited sirketi anonim".split(
@@ -509,6 +510,17 @@ export async function chatReply(
     );
     if (!answer)
       tellOffice("Yanıt bekleyen soru · " + q.slice(0, 100), conversation);
+    else if (status === "open") {
+      tellOffice("Yeni soru · " + q.slice(0, 100), conversation);
+      // Öğrenci yanıtı zaten sohbette görür. Bu kayıt yalnız e-posta içindir.
+      if (mailbox())
+        run(
+          "INSERT INTO notes(owner,thread,message,seen) VALUES(?,?,?,CURRENT_TIMESTAMP)",
+          owner,
+          conversation,
+          "Asistan sorunuzu yanıtladı. “" + q.slice(0, 80) + "” · " + answer,
+        );
+    }
   });
   return { thread: conversation, answer: answer || pending };
 }

@@ -135,8 +135,10 @@ CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,app INTEGER,at TEXT DEF
 CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY,owner INTEGER,question TEXT,answer TEXT,verified INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,owner INTEGER,message TEXT);
 CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,address TEXT);
-CREATE TRIGGER IF NOT EXISTS queue AFTER INSERT ON notes BEGIN
- INSERT INTO outbox(note,channel,state) SELECT NEW.id,channel,'pending' FROM preferences WHERE owner=NEW.owner AND channel!='WEB';
+DROP TRIGGER IF EXISTS queue;
+CREATE TRIGGER queue AFTER INSERT ON notes BEGIN
+ INSERT INTO outbox(note,channel,state) SELECT NEW.id,COALESCE(p.channel,'EMAIL'),'pending' FROM users u LEFT JOIN preferences p ON p.owner=u.id
+  WHERE u.id=NEW.owner AND COALESCE(p.channel,CASE WHEN (u.verified=1 OR u.admin>0) AND u.email NOT LIKE '%.test' THEN 'EMAIL' ELSE 'WEB' END)!='WEB';
 END;
 CREATE TABLE IF NOT EXISTS slips(app INTEGER PRIMARY KEY,summary TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(app INTEGER PRIMARY KEY,days INTEGER,reason TEXT,at TEXT,objection TEXT,objected TEXT,answer TEXT);

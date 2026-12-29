@@ -1,5 +1,6 @@
 import { createTransport } from "nodemailer";
 import { one, all, run, guest } from "./db";
+import { named, personal } from "./chat";
 import { push } from "./push";
 import knowledge from "./knowledge.json" with { type: "json" };
 import { faq, stages, type Stage } from "./shared";
@@ -92,6 +93,8 @@ export function outsideText(message: string) {
       "Size verilen yanıt komisyonca düzeltilmiştir.",
     ],
     [/^Yanıt bekleyen soru · /, "Yanıt bekleyen yeni bir soru var."],
+    [/^Yeni soru · /, "Yeni bir soru soruldu. Asistan yanıtladı."],
+    [/^Asistan sorunuzu yanıtladı\./, "Sorunuz cevaplanmıştır."],
     [
       / · Staj süreciniz staj komisyonu tarafından tamamlanmıştır\./,
       "Staj süreciniz staj komisyonu tarafından tamamlanmıştır. Danışmanınızın not girişi beklenmektedir.",
@@ -117,9 +120,41 @@ export function outsideText(message: string) {
       : "Staj Merkezi’nde yeni bir bildiriminiz var.") + end
   );
 }
+// E-postaya yanıt metni de girer. Soru metni girmez. Kişisel bilgi sezilen yanıt yalnız panelde kalır.
+export function letter(owner: number, message: string) {
+  const text = outsideText(message);
+  const answer = /^(?:Asistan sorunuzu yanıtladı|Komisyon |Önceki yanıt )/.test(
+    message,
+  )
+    ? message.split("” · ").slice(1).join("” · ")
+    : "";
+  const home = process.env.STAJ_HOME_URL?.trim();
+  return {
+    subject: /soru/i.test(text)
+      ? /^Yeni soru|^Yanıt bekleyen/.test(message)
+        ? "Staj Merkezi · Yeni soru"
+        : "Staj Merkezi · Sorunuz yanıtlandı"
+      : "Staj Merkezi",
+    text:
+      text +
+      (answer && !personal(answer) && !named(owner, answer)
+        ? "\n\nYanıt\n" +
+          answer +
+          (message.startsWith("Asistan")
+            ? "\n\nBu yanıtı yapay zekâ destekli asistan verdi, komisyon henüz doğrulamadı."
+            : "")
+        : "") +
+      (home ? "\n\n" + home : ""),
+  };
+}
 export async function flush() {
+  // Hesap bağlı değilken biriken iletiler sonradan topluca gitmez.
+  if (!mailbox())
+    run(
+      "DELETE FROM outbox WHERE state='pending' AND channel='EMAIL' AND note IN (SELECT id FROM notes WHERE owner NOT IN (SELECT owner FROM preferences))",
+    );
   for (const row of all(
-    "SELECT o.note,o.channel,n.owner,n.message,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
+    "SELECT o.note,o.channel,n.owner,n.message,COALESCE(NULLIF(p.email,''),u.email) AS email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN users u ON u.id=n.owner LEFT JOIN preferences p ON n.owner=p.owner WHERE COALESCE(p.channel,'EMAIL')=o.channel AND o.state='pending' LIMIT 20",
   )) {
     if (
       !run(
@@ -133,8 +168,7 @@ export async function flush() {
       if (row.channel === "EMAIL")
         await smtp().sendMail({
           to: String(row.email),
-          subject: "Staj Merkezi",
-          text,
+          ...letter(Number(row.owner), String(row.message)),
         });
       else if (row.channel === "PUSH") await push(Number(row.owner), text);
       else await telegram("sendMessage", { chat_id: row.chat, text });

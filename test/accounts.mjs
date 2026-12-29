@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { once } from "node:events";
 import Database from "better-sqlite3-multiple-ciphers";
 const dir = mkdtempSync(join(tmpdir(), "hesap-test-"));
-let message = "";
+let message = "",
+  posted = "";
 const mail = createServer((socket) => {
   socket.setEncoding("utf8");
   socket.write("220 localhost ready\r\n");
@@ -23,6 +24,7 @@ const mail = createServer((socket) => {
       buffer = buffer.slice(at + 2);
       if (reading && line !== ".") {
         message += line + "\n";
+        posted += line + "\n";
         continue;
       }
       let reply = "250 OK";
@@ -373,10 +375,12 @@ async function mailServer() {
     { email: student.email, code: used, password: "baska-anahtar-34" },
     false,
   );
-  await post(me, "", "login", {
-    email: student.email,
-    password: "yepyeni-anahtar-3",
-  });
+  const reader = (
+    await post(me, "", "login", {
+      email: student.email,
+      password: "yepyeni-anahtar-3",
+    })
+  ).cookie;
   const chair = (
     await post(me, "", "setup", {
       ...chairman,
@@ -417,6 +421,30 @@ async function mailServer() {
   assert.ok(!JSON.stringify(shown).includes("dogru-sifre"));
   assert.ok(!readFileSync(join(dir, "b.sqlite")).includes("dogru-sifre"));
   await post(me, chair, "mailTest");
+  // Soru gelince başkana, yanıt ve onayda öğrenciye e-posta gider.
+  const until = async (re) => {
+    for (let i = 0; i < 40 && !re.test(posted); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    assert.match(posted, re);
+  };
+  const toStudent = /^To: selin@okul\.example/im,
+    toChair = /^To: baskan@okul\.example/im;
+  posted = "";
+  await post(me, reader, "ask", { note: "Cumartesi günleri staj sayılır mı?" });
+  await until(toStudent);
+  await until(toChair);
+  posted = "";
+  const asked = (await state(me, chair)).questions[0];
+  await post(me, chair, "answer", { id: asked.id, version: asked.version });
+  await until(toStudent);
+  assert.doesNotMatch(posted, toChair);
+  // Uygulama içini seçen başkana e-posta gitmez.
+  await post(me, chair, "pref", { channel: "WEB" });
+  posted = "";
+  await post(me, reader, "ask", { note: "Defteri ne zaman yüklerim?" });
+  await until(toStudent);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.doesNotMatch(posted, toChair);
   await post(me, chair, "mailOff");
   assert.equal((await state(me, chair)).mailbox.fixed, true);
   await halt(me);

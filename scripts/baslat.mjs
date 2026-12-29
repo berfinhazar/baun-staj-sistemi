@@ -36,6 +36,7 @@ const main = start(port, {
   STAJ_DEMO: "",
   STAJ_GUEST: "",
   STAJ_DEMO_URL: withDemo ? demoUrl : "",
+  STAJ_HOME_URL: home,
 });
 const demo =
   withDemo &&

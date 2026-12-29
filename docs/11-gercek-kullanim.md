@@ -4,8 +4,9 @@
 
 - İlk başkan hesabı, sunucunun ekranında yazan kurulum koduyla açılır. Kod bir kez kullanılır.
 - Dışarıdan kayıt olan herkes öğrencidir. Komisyon yetkisini yalnız başkan verir.
-- **Hoca girişi:** Ana sayfadaki ve giriş sayfasındaki düğmeyle tek tıkla komisyon başkanı olarak girilir. Bu giriş ayrı veritabanındaki örnek kayıtları açar, gerçek öğrenci kayıtlarına ulaşmaz.
+- **Hoca girişi:** Giriş sayfasının sağındaki demo bölümünden tek tıkla komisyon başkanı olarak girilir. Bu giriş ayrı veritabanındaki örnek kayıtları açar, gerçek öğrenci kayıtlarına ulaşmaz.
 - Gerçek kayıtlarla çalışacak komisyon üyesini başkan Ayarlar → Hesaplar’dan ekler. Geçici parola bir kez gösterilir, üye ilk girişte kendi parolasını belirler.
+- **Bildirim e-postaları:** E-posta bağlıysa site içi bildirimler e-postayla da gider. Soru gelince başkana “yeni soru”, asistan yanıtlayınca ve komisyon onaylayınca öğrenciye yanıt iletilir. Soru metni e-postaya girmez. Kişi, Ayarlar → Bildirimler’de “Yalnız uygulama içi”ni seçerek kapatır.
 - **E-posta bağlama:** Ayarlar → E-posta gönderimi. Gmail için 2 Adımlı Doğrulama ve [uygulama şifresi](https://myaccount.google.com/apppasswords) gerekir. Kişisel Gmail’den gerçek öğrencilerin EK-3 tablosu gönderilmemelidir.
 - E-posta bağlıysa kayıt sırasında ve parola unutulunca e-postaya altı haneli kod gider. Bağlı değilse öğrenci hemen girer, komisyon “hesap doğrulanmadı” uyarısını görür. Parolasını unutana başkan geçici parola verir.
 - Parola en az 10 karakterdir. Değişince diğer oturumlar kapanır.

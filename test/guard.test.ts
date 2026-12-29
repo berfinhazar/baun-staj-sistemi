@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { readdirSync, readFileSync } from "node:fs";
 import { harmless } from "../lib/guard";
-import { outsideText } from "../lib/services";
+import { letter, outsideText } from "../lib/services";
 import { stages } from "../lib/shared";
 const wrap = (dict: string, body: Buffer) =>
   Buffer.concat([
@@ -49,4 +49,14 @@ test("dış kanala sonuç gider, kişisel ayrıntı gitmez", () => {
   );
   for (const s of Object.values(stages))
     assert.doesNotMatch(say(s + " · TC hatalı"), /Gizli|TC/);
+});
+test("e-postaya yanıt girer, soru ve kişisel bilgi girmez", () => {
+  const say = (a: string) =>
+    letter(0, "Komisyon sorunuzu yanıtladı. “Annem hasta” · " + a).text;
+  assert.match(say("Defter tek PDF olarak yüklenir."), /tek PDF/);
+  assert.doesNotMatch(say("Defter tek PDF olarak yüklenir."), /Annem/);
+  assert.doesNotMatch(say("Beni 0532 111 22 33 numaradan arayın."), /0532/);
+  const office = letter(0, "Yeni soru · Annem hasta");
+  assert.equal(office.subject, "Staj Merkezi · Yeni soru");
+  assert.doesNotMatch(office.text, /Annem/);
 });

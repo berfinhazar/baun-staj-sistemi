@@ -27,13 +27,15 @@ export function Devices({
   send: (action: string, id?: number, data?: FormData) => Promise<unknown>;
   submit: (action: string) => (e: FormEvent<HTMLFormElement>) => void;
 }) {
-  const [channel, pick] = useState(v.pref?.channel || "WEB"),
+  // Tercih yapmayan kullanıcıya, e-posta bağlıysa bildirimler e-postayla da gider.
+  const usual = v.pref?.channel || (v.mail && !v.guest ? "EMAIL" : "WEB");
+  const [channel, pick] = useState(usual),
     [error, show] = useState(""),
     [able, set] = useState(false);
   useEffect(() => {
     set("PushManager" in window && "serviceWorker" in navigator);
   }, []);
-  useEffect(() => pick(v.pref?.channel || "WEB"), [v.pref?.channel]);
+  useEffect(() => pick(usual), [usual]);
   async function subscribe() {
     show("");
     try {
@@ -56,8 +58,8 @@ export function Devices({
     <article>
       <h3>Bildirimler</h3>
       <p>
-        Bildirimler her zaman uygulamada görünür. İsterseniz bir kanaldan da
-        uyarı alın.
+        Bildirimler her zaman uygulamada görünür. E-posta bağlıysa hesabınızın
+        adresine de gider. İstemiyorsanız “Yalnız uygulama içi”ni seçin.
       </p>
       <form
         className="uploadLine"
@@ -93,7 +95,7 @@ export function Devices({
             <input
               type="email"
               name="email"
-              defaultValue={v.pref?.email}
+              defaultValue={v.pref?.email || v.user?.email}
               required
             />
           </label>

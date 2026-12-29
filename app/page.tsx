@@ -617,11 +617,6 @@ export default function Page() {
                       {admin ? "Komisyon paneli" : "Başvuru yap"}{" "}
                       <ArrowRight size={18} />
                     </button>
-                    {v.demoUrl && !v.user && (
-                      <a className="chairLink" href={v.demoUrl + "/#hoca"}>
-                        Hoca girişi <ArrowRight size={17} />
-                      </a>
-                    )}
                     <a href="#evrak">
                       Belgeleri indir <ArrowDown size={17} />
                     </a>
