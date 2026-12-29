@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 process.env.STAJ_DB = ":memory:";
+process.env.STAJ_DEMO = "1";
 process.env.OPENAI_API_KEY = "";
 const { ready, all, one } = await import("../lib/db");
 const { chatReply, review, grounded } = await import("../lib/chat");
@@ -103,7 +104,7 @@ test("Kısa sorularda kaynak aranır, belirsiz soru açıklığa kavuşturulur",
     "Futbol kulübünde staj yapabilir miyim?",
     "Hava durumu nedeniyle işe gidemezsem izin alabilir miyim?",
   ]) {
-    assert.match((await chatReply(q, 2, "")).answer, /Komisyona ilettim/);
+    assert.match((await chatReply(q, 2, "")).answer, /komisyona da ilettim/);
   }
   assert.match(
     (await chatReply("Bugün hava durumu nasıl?", 2, "")).answer,
@@ -233,4 +234,52 @@ test("Misafir takip sorusu önceki konuyu kullanır, veritabanına yazılmaz", a
   assert.match(result.answer, /EK-3/);
   assert.doesNotMatch(result.answer, /EK-2/);
   assert.equal(count(), n);
+});
+test("Adı veya firması geçen soru OpenAI'ye gitmez", async () => {
+  const real = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "unit-test-only";
+  let sent = "";
+  globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+    sent += String(init?.body);
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    await chatReply("Pera firmasında defteri nasıl hazırlayayım?", 2, "");
+    await chatReply("Ben Deniz, defteri nasıl hazırlayayım?", 2, "");
+    assert.equal(sent, "");
+    await chatReply("Staj defterini nasıl hazırlayayım acaba?", 2, "");
+    assert.match(sent, /defterini/);
+    assert.doesNotMatch(sent, /Deniz|Pera|2023137/);
+  } finally {
+    globalThis.fetch = real;
+    process.env.OPENAI_API_KEY = "";
+  }
+});
+test("Kesin yanıt yoksa en yakın kaynak verilir, soru yine komisyona gider", async () => {
+  const holiday = await chatReply(
+    "staj yapacaım aralıkta 15 temmuz var, bir gğn fazladan staj yapmam mı gerekiyor",
+    2,
+    "",
+  );
+  assert.match(holiday.answer, /toplam yine 20 iş günüdür/);
+  const last = () =>
+    one("SELECT answer,status,origin FROM questions ORDER BY id DESC")!;
+  assert.equal(last().status, "open");
+  const near = await chatReply(
+    "Staj yerimi staja başladıktan sonra değiştirebilir miyim?",
+    2,
+    "",
+  );
+  assert.match(near.answer, /kesin yanıtını kaynaklarda bulamadım/);
+  assert.match(near.answer, /komisyona yazın/);
+  assert.match(near.answer, /komisyona da ilettim/);
+  assert.equal(last().status, "pending");
+  // Komisyon yalnız bilgiyi onaylar, iletildi cümlesi kayda girmez.
+  assert.doesNotMatch(String(last().answer), /ilettim/);
+  const none = await chatReply("İş yerinde kahve makinesi olur mu?", 2, "");
+  assert.match(none.answer, /komisyona/i);
+  assert.match(
+    (await chatReply("Hastalanırsam stajım ne olur?", 0, "")).answer,
+    /önceden bildirin/,
+  );
 });

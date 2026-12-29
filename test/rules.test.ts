@@ -70,6 +70,8 @@ test("takvim, tatiller ve cumartesi", () => {
   assert.equal(windowCheck("2027-07-05", "2027-08-02", false).ok, null);
   assert.equal(parseDate("3 Ağustos 2026"), "2026-08-03");
   assert.equal(parseDate("31/02/2026"), "");
+  assert.equal(parseDate("03 08 2026"), "");
+  assert.equal(parseDate("03-08-2026"), "2026-08-03");
   assert.equal(inspect(21, {}, "2026-07-14"), "OK");
   assert.equal(inspect(21, {}, "2026-07-15"), "FAIL");
 });

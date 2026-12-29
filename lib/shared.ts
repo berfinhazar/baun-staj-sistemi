@@ -1,3 +1,4 @@
+import type { Term } from "./rules";
 export const stages = {
   error: "Ön kontrolde eksik",
   review: "Komisyon incelemesinde",
@@ -11,8 +12,32 @@ export const stages = {
   accepted: "Defter kabul edildi",
   finalized: "Staj onaylandı, aktarım bekleniyor",
   done: "Danışman notu bekleniyor",
+  rejected: "Staj reddedildi",
+  objected: "Sonuca itiraz incelemede",
 };
 export type Stage = keyof typeof stages;
+export const guidance: Record<Stage, string> = {
+  error:
+    "Denetim raporunu incele. Belgeyi düzeltip tekrar gönder veya hatalı bir tespit varsa itiraz et.",
+  review:
+    "Komisyon başvurunu inceliyor. Kararı bildirimlerinden takip edebilirsin.",
+  appeal: "İtirazın komisyona ulaştı. Değerlendirme sonucunu bekle.",
+  revise:
+    "Komisyonun düzeltme gerekçesini işlem geçmişinden oku ve belgelerini güncelle.",
+  approved: "Komisyon başvurunu onayladı. Staj bürosuna iletilmesini bekle.",
+  sent: "Başvurun staj bürosuna iletildi. Stajdan önce işe giriş bildirgeni kontrol et.",
+  active:
+    "Onay belgeni indir. Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
+  book: "Defterin inceleniyor. Sicil fişini mühürlü zarfta komisyona teslim ettiğinden emin ol.",
+  redo: "Komisyonun belirttiği sayfaları düzeltip defteri yeniden yükle.",
+  accepted: "Defterin kabul edildi. Sicil fişinin teslim durumunu kontrol et.",
+  finalized:
+    "Komisyon stajını onayladı. Danışman listesine aktarım bekleniyor.",
+  done: "Staj işlemlerin tamamlandı. Notunu OBS üzerinden takip edebilirsin.",
+  rejected:
+    "Komisyon stajının tamamını veya bir bölümünü kabul etmedi. Gerekçe ve itiraz süresi başvuru kartında yazıyor.",
+  objected: "İtirazın komisyona ulaştı. Karar bildirimlerine gelecek.",
+};
 export type RecordRow = {
   id: number;
   owner: number;
@@ -22,6 +47,33 @@ export type RecordRow = {
   start: string;
   end: string;
   paid: number;
+  abroad: number;
+  insured?: number;
+  opinions?: { id: number; at: string; name: string; note: string }[];
+  incidents?: {
+    id: number;
+    at: string;
+    reason: string;
+    result: string | null;
+  }[];
+  verified?: number;
+  slip?: string;
+  inspections?: {
+    id: number;
+    day: string;
+    inspector: string;
+    positive: number;
+    note: string;
+  }[];
+  outcome?: {
+    days: number;
+    reason: string;
+    at: string;
+    due: string;
+    objection?: string;
+    objected?: string;
+    answer?: string;
+  };
   status: Stage;
   received: number;
   originalRequest?: string;
@@ -29,6 +81,9 @@ export type RecordRow = {
   files: string;
   history: string;
   file: number;
+  audit?: { fail: number; unsure: number; overall: string; excluded: boolean };
+  ek3?: string[];
+  concerns?: string[];
   voted: boolean;
   summary?: string;
   comparison: { id: number; result: string }[];
@@ -55,7 +110,58 @@ export type View = {
   mail?: boolean;
   bot?: boolean;
   pref?: { email: string; channel: string; code?: string; linked: number };
-  user?: { name: string; admin: number };
+  user?: {
+    name: string;
+    no: string;
+    email: string;
+    admin: number;
+    must: number;
+    verified: number;
+    tech?: number;
+    coded?: number;
+  };
+  demo?: boolean;
+  setup?: boolean;
+  lead?: boolean;
+  official?: boolean;
+  erasure?: string;
+  mailbox?: { user: string; fixed: boolean };
+  accounts?: {
+    id: number;
+    name: string;
+    no: string;
+    email: string;
+    admin: number;
+    verified: number;
+    tech?: number;
+    coded?: number;
+    created: string;
+    apps: number;
+  }[];
+  guest?: boolean;
+  terms?: Term[];
+  results?: { due: string; n: number }[];
+  home?: string;
+  demoUrl?: string;
+  live?: boolean;
+  coded?: boolean;
+  samples?: number;
+  retain?: number;
+  expired?: {
+    id: number;
+    name: string;
+    no: string;
+    company: string;
+    end: string;
+  }[];
+  erasures?: {
+    id: number;
+    name: string;
+    no: string;
+    at: string;
+    due: string;
+  }[];
+  destructions?: { at: string; what: string }[];
   rows: RecordRow[];
   questions: Question[];
   address: string;
@@ -71,6 +177,9 @@ export type View = {
   }[];
   unread?: number;
   today: string;
+  research?: boolean;
+  access?: { at: string; who: string; student: string; what: string }[];
+  pushKey?: string;
 };
 export const templates = [
   "Örnek başvuru",
@@ -88,6 +197,13 @@ export const templates = [
   "EK-1A dönem içi",
   "Fazla iş günü",
 ];
+// Kesin yanıt bulunmadığında en yakın bilginin öncesine ve sonrasına yazılır.
+export const nearly = (answer: string) =>
+  "Sorunuzun kesin yanıtını kaynaklarda bulamadım. En yakın bilgi şöyle.\n\n" +
+  answer +
+  "\n\nBu bilgi durumunuza tam uymayabilir.";
+export const forwarded =
+  " Sorunuzu komisyona da ilettim, yanıt gelince bildirim alacaksınız.";
 export const faq = [
   [
     "Ücretli staj için hangi belgeler gerekli?",
@@ -105,7 +221,7 @@ export const faq = [
   ],
   [
     "Defteri ne zaman yüklerim?",
-    "Staj bitiş tarihinden sonraki gün yükleyebilirsiniz.",
+    "Staj bitiş tarihinden sonraki gün yükleyebilirsiniz. Son gün, stajı izleyen güz yarıyılının 30. günüdür. Bölüm o yaz için ayrı bir tarih ilan ederse o tarih geçerlidir.",
   ],
   [
     "Staj defteri hangi formatta olmalı?",

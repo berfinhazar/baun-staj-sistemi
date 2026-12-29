@@ -56,6 +56,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       STAJ_DB: join(mkdtempSync(join(tmpdir(), "mail-test-")), "test.sqlite"),
       SMTP_URL: "smtp://127.0.0.1:" + mail.address().port,
       MAIL_FROM: "demo@example.invalid",
@@ -105,14 +106,14 @@ try {
     (await snapshot()).filter((r) => r.status === "sent").length,
     10,
   );
-  assert.match(message, /staj\.xlsx/);
+  assert.match(message, /staj-burosu-ek-3\.xlsx/);
   const encoded = message
     .split(/Content-Disposition: attachment[^\r]+\r\n\r\n/)[1]
     .split("\r\n--")[0];
   const xml = strFromU8(
     unzipSync(Buffer.from(encoded, "base64"))["xl/worksheets/sheet1.xml"],
   );
-  assert.equal(xml.match(/<row>/g).length, 11);
+  assert.equal(xml.match(/202313709\d{3}/g).length, 10);
   assert.equal((await post("sendOffice", { selected })).ok, false);
   console.log(
     "SMTP ret, 10 satırlık Excel teslimi ve çift gönderim engeli doğrulandı.",

@@ -1,3 +1,15 @@
+// En çok 15 satır. Fazla kayıtlar sırayı bozmadan aynı satırda birleşir.
+export function spread(list: string[]) {
+  const n = Math.min(15, list.length);
+  return Array.from({ length: n }, (_, i) =>
+    list
+      .slice(
+        Math.floor((i * list.length) / n),
+        Math.floor(((i + 1) * list.length) / n),
+      )
+      .join(" / "),
+  );
+}
 // Preserve source page numbers. Never create missing entries from context.
 export function excerpts(pages: string[]) {
   const flags: string[] = [];
@@ -46,27 +58,17 @@ export function excerpts(pages: string[]) {
         missing.join(", ") +
         ". PDF üzerinden kontrol edin.",
     );
-  const notes: string[] = [];
-  const groups = Math.min(15, entries.length);
-  for (let i = 0; i < groups; i++) {
-    const chunk = entries.slice(
-      Math.floor((i * entries.length) / groups),
-      Math.floor(((i + 1) * entries.length) / groups),
-    );
-    notes.push(
-      chunk
-        .map(
-          (e) =>
-            "s. " +
-            e.page +
-            " · " +
-            e.day +
-            ". gün — " +
-            (e.body.length > 140 ? e.body.slice(0, 137) + "…" : e.body),
-        )
-        .join(" / "),
-    );
-  }
+  const notes = spread(
+    entries.map(
+      (e) =>
+        "s. " +
+        e.page +
+        " · " +
+        e.day +
+        ". gün — " +
+        (e.body.length > 140 ? e.body.slice(0, 137) + "…" : e.body),
+    ),
+  );
   return {
     pages: pages.length,
     notes,

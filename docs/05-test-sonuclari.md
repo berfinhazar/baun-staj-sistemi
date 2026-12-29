@@ -2,7 +2,7 @@
 
 | Deneme | Gözlenen sonuç |
 |---|---|
-| npm test | 20 test geçti. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
+| npm test | 32 test geçti. Sentetik imzalı ve imzasız tarama, EK-3 karşılaştırması, büro Excel’i, arşiv ve benzer soru testleri eklendi. 25 madde için ayrı hatalı alan denemesi, 10 sentetik senaryo, kimlik, kaşe, takvim, karşılaştırma, Excel ve kaynak araması dahil. |
 | npm run build | Next.js üretim derlemesi ve TypeScript geçti. Node SQLite için deneysel özellik uyarısı verdi. |
 | npm run test:flow | Geçici veritabanında öğrenci, başka öğrenci, başkan ve ikinci üye senaryosu geçti. |
 | Ön kontrol | İmzasız senaryo reddedildi, itiraz ve yeniden yükleme işlendi. Rıza olmadan ve ücretli başvuruda Ek-2 olmadan gönderim engellendi. |
@@ -13,6 +13,10 @@
 | node test/mail.mjs | Yerel SMTP önce reddetti. 10 kayıt onaylı kaldı. İkinci denemede kabul edilen e-postanın Excel eki açıldı ve 10 satır doğrulandı. Gerçek alıcıya ileti gönderilmedi. |
 | node test/ui.mjs | Chrome ile 1360×960 masaüstü ve 390×844 mobil sayfa, öğrenci ve başkan girişi kontrol edildi. |
 | Asistan | Kapsam dışı IMEI sorusu kapandı. Bilinmeyen staj sorusu başkana iletildi. Yanıt sonraki soruda kullanıldı. |
+
+## 29 Aralık 2026 kontrolü
+
+Bütün testler Ollama kapalıyken çalıştırıldı. Sentetik imzalı taramada 19, 20 ve 22 belirsiz kaldı, yanlış ret olmadı. Öğrenci imzası silinen taramada yalnız 22 yanlış çıktı. Yazı tipi temiz iki örnek kullanıldı. El yazısı, telefon fotoğrafı ve gerçek evrak denenmedi. Telefon bildirimi, gerçek SMTP, gerçek Telegram botu ve görsel model bu kontrolün dışında kaldı.
 
 ## Son model kontrolü
 

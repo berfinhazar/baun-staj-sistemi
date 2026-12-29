@@ -17,6 +17,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       STAJ_DB: ":memory:",
       OPENAI_API_KEY: "",
       SMTP_URL: "",
@@ -27,6 +28,10 @@ const server = spawn(
 let browser;
 try {
   browser = await chromium.launch({ channel: "chrome" });
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(base).catch(() => null)) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
   const user = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const admin = await browser.newPage({
     viewport: { width: 1280, height: 914 },
@@ -50,8 +55,7 @@ try {
   await admin.locator("#takvim input[type=date]").fill("2026-08-03");
   assert.match(await admin.locator(".plan").innerText(), /14.07.2026/);
   assert.equal(await admin.locator(".dayList .included").count(), 20);
-  await admin.locator(".timeline button").nth(5).click();
-  assert.match(await admin.locator(".tip").innerText(), /PDF/);
+  assert.equal(await admin.locator(".phases li").count(), 17);
   const docs = user.locator("#evrak a.doc");
   assert.equal(await docs.count(), 10);
   const paths = new Map();
@@ -94,7 +98,7 @@ try {
     await p.getByRole("button", { name: "Giriş yap ↗" }).click();
     await p.locator("input[name=email]").fill(name + "@example.test");
     await p.locator("input[name=password]").fill(pass);
-    await p.locator("main form button").first().click();
+    await p.locator("main form button").last().click();
     await p.getByRole("button", { name: "Çıkış" }).waitFor();
   }
   const planner = await browser.newPage({
@@ -105,8 +109,9 @@ try {
   const start = await planner.locator("#takvim input[type=date]").inputValue();
   assert.ok(start);
   await planner.locator(".mast button").click();
+  await planner.locator("input[name=email]").fill("ogrenci1@example.test");
   await planner.locator("input[name=password]").fill("Demo-1");
-  await planner.locator("main form button").first().click();
+  await planner.locator("main form button").last().click();
   await planner.locator("input[name=start]").waitFor();
   assert.equal(await planner.locator("input[name=start]").inputValue(), start);
   await planner.locator("input[name=start]").fill("2026-08-03");

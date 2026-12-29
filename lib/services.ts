@@ -1,11 +1,161 @@
 import { createTransport } from "nodemailer";
-import { one, all, run } from "./db";
+import { one, all, run, guest } from "./db";
+import { named, personal } from "./chat";
+import { push } from "./push";
 import knowledge from "./knowledge.json" with { type: "json" };
-import { faq } from "./shared";
+import { faq, stages, type Stage } from "./shared";
 import { calendar, windows, work, nextDay } from "./rules";
-export function smtp() {
-  if (!process.env.SMTP_URL || !process.env.MAIL_FROM) throw Error("SMTP");
-  return createTransport(process.env.SMTP_URL);
+export type Box = { host: string; port: number; user: string; pass: string };
+// Ayarlar’dan girilen hesap, sunucu dosyasındakinin yerine geçer.
+export function mailbox() {
+  if (guest) return null;
+  const box = one("SELECT host,port,user,pass FROM mailbox");
+  if (box) return { ...(box as unknown as Box), fixed: false };
+  const from = process.env.MAIL_FROM?.trim();
+  return (process.env.SMTP_URL?.trim() || brevo()) && from
+    ? { user: from, host: "", port: 0, pass: "", fixed: true }
+    : null;
+}
+// SMTP kapıları kapalı sunucularda ileti Brevo'nun HTTPS arayüzünden gider.
+const brevo = () => process.env.BREVO_API_KEY?.trim();
+const askBrevo = (path: string, init: RequestInit = {}) =>
+  fetch("https://api.brevo.com/v3/" + path, {
+    ...init,
+    headers: { "api-key": brevo()!, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(20000),
+  });
+async function refused(res: Response) {
+  const why = (await res.json().catch(() => ({}))) as {
+    code?: string;
+    message?: string;
+  };
+  const code =
+    res.status !== 401
+      ? "BREVO"
+      : /\bIP\b/.test(why.message || "")
+        ? "BREVO_IP"
+        : "BREVO_KEY";
+  return Object.assign(Error("Brevo"), { code });
+}
+// Brevo, doğrulanmamış gönderenin iletisini kabul edip sonra düşürebilir.
+// Bu yüzden gönderen, ilk iletiden önce sorulur.
+const confirmed = new Set<string>();
+export async function senderReady(from = mailbox()?.user || "") {
+  const own = from.toLowerCase();
+  if (!brevo() || confirmed.has(own)) return;
+  const res = await askBrevo("senders");
+  if (res.status === 401) throw await refused(res);
+  if (!res.ok) return;
+  const { senders = [] } = (await res.json()) as {
+    senders?: { email: string; active: boolean }[];
+  };
+  const found = senders.find((s) => s.email.toLowerCase() === own);
+  // Alan adı doğrulanmışsa adres listede olmayabilir, ücretsiz postada bu olmaz.
+  const free = /@(gmail|googlemail|outlook|hotmail|yahoo|icloud)\./.test(own);
+  if (found ? !found.active : free)
+    throw Object.assign(Error("Gönderen"), { code: "BREVO_SENDER" });
+  confirmed.add(own);
+}
+const receipts = new Map<string, string>();
+// Son iletinin Brevo'daki sonucu. Bilinmiyorsa boş döner.
+export async function mailFate(to: string) {
+  const id = receipts.get(to.toLowerCase());
+  if (!id || !brevo()) return "";
+  const res = await askBrevo(
+    "smtp/statistics/events?limit=20&messageId=" + encodeURIComponent(id),
+  ).catch(() => null);
+  if (!res?.ok) return "";
+  const { events = [] } = (await res.json().catch(() => ({}))) as {
+    events?: { event: string }[];
+  };
+  const seen = events.map((e) => e.event);
+  if (seen.includes("delivered")) return "delivered";
+  return (
+    seen.find((e) =>
+      /^(error|blocked|invalid|spam|unsubscribed|bounces|hardBounces|softBounces|deferred)$/.test(
+        e,
+      ),
+    ) || ""
+  );
+}
+export const fateText = (fate: string) =>
+  fate === "deferred" || fate === "softBounces"
+    ? "Alıcının posta sunucusu iletiyi şimdilik bekletiyor. Biraz sonra yeniden deneyin."
+    : fate === "error"
+      ? "Brevo iletiyi göndermedi. Gönderen adresi ve hesabın gönderim iznini Brevo’dan kontrol edin."
+      : "İleti bu adrese teslim edilemedi. Adresi kontrol edin veya başka bir adres kullanın.";
+async function viaBrevo(from: string, mail: Mail) {
+  await senderReady(from);
+  const res = await askBrevo("smtp/email", {
+    method: "POST",
+    body: JSON.stringify({
+      sender: { email: from, name: "Staj Merkezi" },
+      to: [{ email: mail.to }],
+      subject: mail.subject,
+      textContent: mail.text,
+      ...(mail.attachments && {
+        attachment: mail.attachments.map((a) => ({
+          name: a.filename,
+          content: a.content.toString("base64"),
+        })),
+      }),
+    }),
+  });
+  if (!res.ok) throw await refused(res);
+  const { messageId } = (await res.json().catch(() => ({}))) as {
+    messageId?: string;
+  };
+  if (receipts.size > 500) receipts.clear();
+  if (messageId) receipts.set(mail.to.toLowerCase(), messageId);
+  return { accepted: [mail.to] };
+}
+type Mail = {
+  to: string;
+  subject: string;
+  text: string;
+  attachments?: { filename: string; content: Buffer }[];
+};
+export function smtp(box: Box | null = mailbox()) {
+  if (!box) throw Error("SMTP");
+  const near = /^(127\.0\.0\.1|localhost)$/.test(box.host);
+  const wait = { connectionTimeout: 10000, greetingTimeout: 10000 };
+  const post = box.host
+    ? createTransport({
+        host: box.host,
+        port: box.port,
+        secure: box.port === 465,
+        // Şifre, şifrelenmemiş bağlantıdan gönderilmez.
+        requireTLS: !near,
+        auth: { user: box.user, pass: box.pass },
+        socketTimeout: 20000,
+        ...wait,
+      })
+    : process.env.SMTP_URL?.trim()
+      ? createTransport(process.env.SMTP_URL)
+      : null;
+  return {
+    async sendMail(mail: Mail): Promise<{ accepted: unknown[] }> {
+      // Örnek kayıtların adreslerine gerçek ileti çıkmaz.
+      if (/\.test$/i.test(mail.to.trim())) throw Error("Örnek adres");
+      if (!post) return viaBrevo(box.user, mail);
+      return post.sendMail({ from: box.user, ...mail });
+    },
+  };
+}
+export function mailProblem(e: unknown) {
+  const code = (e as { code?: string }).code || "";
+  if (code === "BREVO_KEY") return "Brevo anahtarı geçersiz.";
+  if (code === "BREVO_IP")
+    return "Brevo bu sunucunun IP adresini engelliyor. Brevo’da Security bölümünden IP engelini kapatın.";
+  if (code === "BREVO_SENDER")
+    return "Gönderen adres Brevo’da doğrulanmamış. Brevo’da Senders bölümünden doğrulayın, sonra yeniden deneyin.";
+  if (code === "BREVO")
+    return "Brevo iletiyi kabul etmedi. Gönderen adres Brevo’da doğrulanmış olmalı.";
+  if (code === "EAUTH")
+    return "Posta sunucusu şifreyi kabul etmedi. Gmail’de normal hesap şifresi değil, 16 haneli uygulama şifresi gerekir.";
+  if (["ECONNECTION", "ETIMEDOUT", "EDNS", "ESOCKET", "ETLS"].includes(code))
+    return "Posta sunucusuna güvenli bağlantı kurulamadı. Sunucu adını ve internet bağlantısını kontrol edin.";
+  return "E-posta gönderilemedi. Adresi ve gönderim ayarlarını kontrol edin.";
 }
 export async function telegram(method: string, payload: object) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -20,9 +170,99 @@ export async function telegram(method: string, payload: object) {
   if (!json.ok) throw Error("Telegram");
   return json.result;
 }
+// Dış kanala yalnız sonuç cümlesi gider. Ad, firma, gerekçe ve soru metni gitmez.
+const outside: Partial<Record<Stage, string>> = {
+  error:
+    "Staj evraklarınızda eksiklikler tespit edilmiştir. Evrakları düzeltip tekrar yükleyiniz.",
+  revise:
+    "Staj evraklarınızda eksiklikler tespit edilmiştir. Evrakları düzeltip tekrar yükleyiniz.",
+  review: "Staj başvurunuz komisyona ulaşmıştır.",
+  appeal: "İtirazınız komisyona ulaşmıştır.",
+  approved: "Staj evraklarınız doğru olarak onaylanmıştır.",
+  sent: "Bilgileriniz sigorta işlemleri için staj bürosuna gönderilmiştir.",
+  active: "Komisyonun imzaladığı staj onay belgeniz hazırdır.",
+  book: "Staj defteriniz komisyona ulaşmıştır.",
+  redo: "Staj defterinizde düzeltme istenmiştir. Defteri yeniden yükleyiniz.",
+  accepted: "Staj defteriniz kabul edilmiştir.",
+  finalized: "Stajınız onaylanmıştır.",
+  rejected: "Staj değerlendirme sonucunuz açıklanmıştır.",
+};
+export function outsideText(message: string) {
+  const end = " Ayrıntılar için panelinize giriş yapın.";
+  const own: [RegExp, string][] = [
+    [/^Komisyon sorunuzu yanıtladı\./, "Sorunuz cevaplanmıştır."],
+    [/^Komisyon verilen yanıtı doğruladı\./, "Size verilen yanıt doğrudur."],
+    [
+      /^Önceki yanıt (?:eksikti|yanlış)/,
+      "Size verilen yanıt komisyonca düzeltilmiştir.",
+    ],
+    [/^Yanıt bekleyen soru · /, "Yanıt bekleyen yeni bir soru var."],
+    [/^Yeni soru · /, "Yeni bir soru soruldu. Asistan yanıtladı."],
+    [/^Asistan sorunuzu yanıtladı\./, "Sorunuz cevaplanmıştır."],
+    [
+      /^Asistan en yakın bilgiyi buldu\./,
+      "Sorunuz komisyona iletildi. Asistanın bulduğu en yakın bilgi aşağıdadır.",
+    ],
+    [
+      / · Staj süreciniz staj komisyonu tarafından tamamlanmıştır\./,
+      "Staj süreciniz staj komisyonu tarafından tamamlanmıştır. Danışmanınızın not girişi beklenmektedir.",
+    ],
+    [/ · Belge aslı istendi · /, "Komisyon bir belgenizin aslını istemiştir."],
+    [
+      / · Belge aslı komisyona teslim edildi\.$/,
+      "Belgenizin aslı komisyona ulaşmıştır.",
+    ],
+    [
+      / · Mühürlü sicil zarfı teslim alındı\.$/,
+      "Sicil zarfınız komisyona ulaşmıştır.",
+    ],
+  ];
+  const found = own.find(([re]) => re.test(message))?.[1];
+  if (found) return found + end;
+  const stage = (Object.keys(outside) as Stage[]).find((s) =>
+    (message + " · ").includes(" · " + stages[s] + " · "),
+  );
+  return (
+    (stage && outside[stage]
+      ? outside[stage]
+      : "Staj Merkezi’nde yeni bir bildiriminiz var.") + end
+  );
+}
+// E-postaya yanıt metni de girer. Soru metni girmez. Kişisel bilgi sezilen yanıt yalnız panelde kalır.
+export function letter(owner: number, message: string) {
+  const text = outsideText(message);
+  const answer = /^(?:Asistan |Komisyon |Önceki yanıt )/.test(message)
+    ? message.split("” · ").slice(1).join("” · ")
+    : "";
+  const home = process.env.STAJ_HOME_URL?.trim();
+  return {
+    subject: /soru/i.test(text)
+      ? /^Yeni soru|^Yanıt bekleyen/.test(message)
+        ? "Staj Merkezi · Yeni soru"
+        : /iletildi/.test(text)
+          ? "Staj Merkezi · Sorunuz iletildi"
+          : "Staj Merkezi · Sorunuz yanıtlandı"
+      : "Staj Merkezi",
+    text:
+      text +
+      (answer && !personal(answer) && !named(owner, answer)
+        ? "\n\nYanıt\n" +
+          answer +
+          (message.startsWith("Asistan")
+            ? "\n\nBu yanıtı yapay zekâ destekli asistan verdi, komisyon henüz doğrulamadı."
+            : "")
+        : "") +
+      (home ? "\n\n" + home : ""),
+  };
+}
 export async function flush() {
+  // Hesap bağlı değilken biriken iletiler sonradan topluca gitmez.
+  if (!mailbox())
+    run(
+      "DELETE FROM outbox WHERE state='pending' AND channel='EMAIL' AND note IN (SELECT id FROM notes WHERE owner NOT IN (SELECT owner FROM preferences))",
+    );
   for (const row of all(
-    "SELECT o.note,o.channel,p.email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN preferences p ON n.owner=p.owner AND o.channel=p.channel WHERE o.state='pending' LIMIT 20",
+    "SELECT o.note,o.channel,n.owner,n.message,COALESCE(NULLIF(p.email,''),u.email) AS email,p.chat FROM outbox o JOIN notes n ON o.note=n.id JOIN users u ON u.id=n.owner LEFT JOIN preferences p ON n.owner=p.owner WHERE COALESCE(p.channel,'EMAIL')=o.channel AND o.state='pending' LIMIT 20",
   )) {
     if (
       !run(
@@ -31,16 +271,14 @@ export async function flush() {
       ).changes
     )
       continue;
-    const text =
-      "Staj Merkezi’nde yeni bir bildiriminiz var. Ayrıntılar için panelinize giriş yapın.";
+    const text = outsideText(String(row.message));
     try {
       if (row.channel === "EMAIL")
         await smtp().sendMail({
-          from: process.env.MAIL_FROM,
           to: String(row.email),
-          subject: "Staj Merkezi",
-          text,
+          ...letter(Number(row.owner), String(row.message)),
         });
+      else if (row.channel === "PUSH") await push(Number(row.owner), text);
       else await telegram("sendMessage", { chat_id: row.chat, text });
       run("UPDATE outbox SET state='sent' WHERE note=?", row.note);
     } catch {

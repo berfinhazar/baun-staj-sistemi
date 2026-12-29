@@ -7,3 +7,9 @@
 Mesaj kutusunun altında **Geçmiş sohbetler** bulunur. İlk soru başlık olarak kullanılır. Öğrenci **Yeni** ile ayrı bir konu açabilir. **Sohbetler** ekranındaki arama, konuşmaların hem sorularını hem de yanıtlarını tarar. Listeden bir başlık seçerek o konuşmaya dönülebilir. Giriş yapmış öğrencinin kayıtları aynı veritabanında korunur. Misafirin konuşmaları sayfa yenilendiğinde silinir.
 
 [Bilgi merkezi](merkez.png) · [Mobil görünüm](mobil.png) · [Sohbet geçmişi](gecmis.png) · [Komisyon](komisyon.png)
+
+## Çalışma ekranları
+
+- Öğrenci kartında tek bir **Sonraki adım** bulunur. Rapor ve geçmiş isteğe bağlı açılır.
+- Komisyon listesi her öğrenciyi tek satırda gösterir. Satıra tıklayınca ön kontrol, form ve karar aynı yerde açılır. Seçim yapılınca toplu işlem çubuğu görünür.
+- **Arşiv** yüklenen bütün belgeleri arar. **Ayarlar** büro adresini, bildirim kanalını, geçmiş soru arşivini ve araştırma modunu içerir.

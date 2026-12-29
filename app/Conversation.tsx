@@ -9,7 +9,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Question, type View } from "../lib/shared";
+import { forwarded, nearly, type Question, type View } from "../lib/shared";
+import { similar } from "../lib/similar";
 import { documentURL, documentParts } from "../lib/catalog";
 export function Documents({ text }: { text: string }) {
   return (
@@ -34,6 +35,7 @@ const states: Record<string, string> = {
   corrected: "Komisyon düzeltti",
   answered: "Komisyon yanıtladı",
   outside: "Kapsam dışı",
+  system: "Başvuru kaydından",
 };
 function time(utc: string) {
   if (!utc) return "";
@@ -69,7 +71,9 @@ function Messages({ item, chair }: { item: Question; chair: boolean }) {
         <div>
           <Documents
             text={
-              item.answer ||
+              (item.answer && item.status === "pending"
+                ? nearly(item.answer) + forwarded
+                : item.answer) ||
               (item.status === "wrong"
                 ? "Komisyon önceki yanıtı yanlış işaretledi. Yeni yanıt bekleniyor."
                 : "Bu soruyu komisyona ilettim. Yanıt gelince bildirim alacaksınız.")
@@ -88,16 +92,21 @@ function Review({
   q,
   change,
   disabled,
+  others,
 }: {
   q: Question;
+  others: Question[];
   change: Change;
   disabled: boolean;
 }) {
   const [editing, edit] = useState(false),
-    [shared, share] = useState(!!q.shared);
+    [shared, share] = useState(!!q.shared),
+    [also, include] = useState<number[]>([]);
   async function act(action: string, data = new FormData()) {
     data.set("version", String(q.version));
     if (shared) data.set("shared", "on");
+    if (action !== "wrong")
+      also.forEach((id) => data.append("also", String(id)));
     if (await change(action, q.id, data)) edit(false);
   }
   return (
@@ -110,6 +119,42 @@ function Review({
         />{" "}
         Genel yanıtı benzer sorularda kullan
       </label>
+      {!!others.length && (
+        <fieldset className="similar">
+          <legend>
+            Benzer {others.length} soru bekliyor. Aynı yanıtı onlara da gönder:
+          </legend>
+          {others.map((o) => (
+            <label key={o.id}>
+              <input
+                type="checkbox"
+                checked={also.includes(o.id)}
+                onChange={(e) =>
+                  include(
+                    e.target.checked
+                      ? [...also, o.id]
+                      : also.filter((i) => i !== o.id),
+                  )
+                }
+              />{" "}
+              {o.question} <small>{o.student}</small>
+            </label>
+          ))}
+          {others.length > 1 && (
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                include(
+                  also.length === others.length ? [] : others.map((o) => o.id),
+                )
+              }
+            >
+              {also.length === others.length ? "Seçimi kaldır" : "Hepsini seç"}
+            </button>
+          )}
+        </fieldset>
+      )}
       <div className="row">
         {!!q.answer && !q.verified && (
           <button disabled={disabled} onClick={() => act("confirm")}>
@@ -186,7 +231,8 @@ export function Conversation({
     else grouped.set(q.thread, [q]);
   }
   const recent = Array.from(grouped.values(), (items) => items[0]);
-  const waiting = (q: Question) => !q.verified && q.status !== "outside";
+  const waiting = (q: Question) =>
+    !q.verified && !["outside", "system"].includes(q.status);
   const threads = recent.filter((t) =>
     grouped
       .get(t.thread)!
@@ -324,116 +370,155 @@ export function Conversation({
           </button>
         )}
       </div>
-      {chair && (
-        <>
-          <input
-            placeholder="Öğrenci, numara veya mesaj ara"
-            value={filter}
-            onChange={(e) => {
-              find(e.target.value);
-              select(null);
-            }}
-          />
-          <label>
+      <div className={chair ? "desk" : "solo"}>
+        {chair && (
+          <div className="deskSide">
             <input
-              type="checkbox"
-              checked={pendingOnly}
+              type="search"
+              aria-label="Yazışmalarda ara"
+              placeholder="Öğrenci, numara veya mesaj ara"
+              value={filter}
               onChange={(e) => {
-                only(e.target.checked);
+                find(e.target.value);
                 select(null);
               }}
-            />{" "}
-            İnceleme bekleyenler ({v.questions.filter(waiting).length})
-          </label>
-        </>
-      )}
-      {chair && (
-        <div className="threadPicker">
-          <select
-            aria-label="Konuşma geçmişi"
-            disabled={loading}
-            value={current}
-            onChange={(e) => {
-              select(e.target.value);
-              show("");
-            }}
-          >
-            {chair && !threads.length && (
-              <option value="">Yazışma bulunamadı</option>
-            )}
-            {threads.map((t) => (
-              <option key={t.thread} value={t.thread}>
-                {chair ? t.student + " · " : ""}
-                {t.question.slice(0, 44)} · {time(t.created)}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {chair && last && (
-        <b>
-          {last.student} · {last.studentNo}
-        </b>
-      )}
-      <div ref={log} className="chatLog" role="log" aria-live="polite">
-        {!chair && !messages.length && !guest.length && (
-          <>
-            <div className="assistantLine">
-              <b>BAÜN · Staj asistanı</b>Merhaba! Başvuru, teslim tarihleri veya
-              staj defteriyle ilgili ne öğrenmek istersin?
+            />
+            <label>
+              <input
+                type="checkbox"
+                checked={pendingOnly}
+                onChange={(e) => {
+                  only(e.target.checked);
+                  select(null);
+                }}
+              />{" "}
+              İnceleme bekleyenler ({v.questions.filter(waiting).length})
+            </label>
+            <div className="threadList" role="group" aria-label="Yazışmalar">
+              {threads.slice(0, 200).map((t) => {
+                const n = grouped.get(t.thread)!.filter(waiting).length;
+                return (
+                  <button
+                    key={t.thread}
+                    type="button"
+                    disabled={loading}
+                    aria-pressed={current === t.thread}
+                    onClick={() => {
+                      select(t.thread);
+                      show("");
+                    }}
+                  >
+                    <b>{t.student}</b>
+                    <time>{time(t.created)}</time>
+                    <p>{t.question}</p>
+                    {!!n && <i className="chip look">{n} inceleme bekliyor</i>}
+                  </button>
+                );
+              })}
+              {!threads.length && <p>Yazışma bulunamadı.</p>}
             </div>
-            <div className="starter">
-              {[
-                "Ücretli staj için hangi belgeler gerekli?",
-                "Staj kaç iş günü sürer?",
-                "Defter şablonu nerede?",
-              ].map((q) => (
-                <button
-                  className="light"
-                  disabled={loading}
-                  key={q}
-                  onClick={() => ask(q)}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {chair && !messages.length && <p>Bu seçim için mesaj yok.</p>}
-        {messages.map((q) => (
-          <div key={q.id}>
-            <Messages item={q} chair={chair} />
-            {chair && (
-              <Review
-                key={q.version}
-                q={q}
-                change={change}
+            <div className="threadPicker">
+              <select
+                aria-label="Konuşma geçmişi"
                 disabled={loading}
-              />
-            )}
-          </div>
-        ))}
-        {guest.map((pair, i) => (
-          <div key={i}>
-            <div className="studentLine">{pair.question}</div>
-            <div className="assistantLine">
-              <Documents text={pair.answer} />
+                value={current}
+                onChange={(e) => {
+                  select(e.target.value);
+                  show("");
+                }}
+              >
+                {chair && !threads.length && (
+                  <option value="">Yazışma bulunamadı</option>
+                )}
+                {threads.map((t) => (
+                  <option key={t.thread} value={t.thread}>
+                    {chair ? t.student + " · " : ""}
+                    {t.question.slice(0, 44)} · {time(t.created)}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        ))}
-        {sending && (
-          <>
-            <div className="studentLine">{sending}</div>
-            <div className="assistantLine">Yanıt hazırlanıyor…</div>
-          </>
         )}
-      </div>
-      {error && (
-        <div className="warning" role="alert">
-          {error}
+        <div className="deskMain">
+          {chair && last && (
+            <b>
+              {last.student} · {last.studentNo}
+            </b>
+          )}
+          <div ref={log} className="chatLog" role="log" aria-live="polite">
+            {!chair && !messages.length && !guest.length && (
+              <>
+                <div className="assistantLine">
+                  <b>BAÜN · Staj asistanı</b>Merhaba! Başvuru, teslim tarihleri
+                  veya staj defteriyle ilgili ne öğrenmek istersin?
+                </div>
+                <div className="starter">
+                  {[
+                    "Ücretli staj için hangi belgeler gerekli?",
+                    "Staj kaç iş günü sürer?",
+                    "Defter şablonu nerede?",
+                  ].map((q) => (
+                    <button
+                      className="light"
+                      disabled={loading}
+                      key={q}
+                      onClick={() => ask(q)}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {chair && !messages.length && <p>Bu seçim için mesaj yok.</p>}
+            {messages.map((q) => (
+              <div key={q.id}>
+                <Messages item={q} chair={chair} />
+                {chair && (
+                  <Review
+                    key={q.version}
+                    q={q}
+                    others={
+                      q.verified || ["outside", "system"].includes(q.status)
+                        ? []
+                        : v.questions
+                            .filter(
+                              (o) =>
+                                o.id !== q.id &&
+                                waiting(o) &&
+                                similar(o.question, q.question),
+                            )
+                            .slice(0, 20)
+                    }
+                    change={change}
+                    disabled={loading}
+                  />
+                )}
+              </div>
+            ))}
+            {guest.map((pair, i) => (
+              <div key={i}>
+                <div className="studentLine">{pair.question}</div>
+                <div className="assistantLine">
+                  <Documents text={pair.answer} />
+                </div>
+              </div>
+            ))}
+            {sending && (
+              <>
+                <div className="studentLine">{sending}</div>
+                <div className="assistantLine">Yanıt hazırlanıyor…</div>
+              </>
+            )}
+          </div>
+          {error && (
+            <div className="warning" role="alert">
+              {error}
+            </div>
+          )}
         </div>
-      )}
+      </div>
       {!chair && (
         <>
           <small>

@@ -20,6 +20,7 @@ const app = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      STAJ_DEMO: "1",
       ADVISOR_SYNC_DIR: dir,
       STAJ_DB: join(dir, "test.sqlite"),
       SMTP_URL: "",
@@ -106,6 +107,10 @@ try {
   const votes = Object.fromEntries(
     JSON.parse(r.report).checks.map((c) => ["v" + c.id, "OK"]),
   );
+  await post(admin, "vote", { id, file: r.file, ...votes }, false);
+  await post(member, "research", { on: "on" }, false);
+  await post(admin, "research", { on: "on" });
+  assert.equal((await state(admin)).rows.find((x) => x.id === id).report, "");
   await post(admin, "vote", { id, file: r.file, ...votes });
   assert.equal((await state(member)).rows[0].report, "");
   await post(member, "vote", { id, file: r.file, ...votes, v22: "FAIL" });
@@ -126,7 +131,7 @@ try {
       ),
     )["xl/worksheets/sheet1.xml"],
   );
-  assert.equal(xml.match(/<row>/g).length, 11);
+  assert.equal(xml.match(/202313709\d{3}/g).length, 10);
   await post(admin, "simulate", { selected });
   await post(admin, "simulate", { selected }, false);
   await post(admin, "Onay", { id, Onay: await file(0) });
@@ -214,6 +219,71 @@ try {
   const ver = (await state("")).versions[0];
   await post(admin, "version", { id: 0, Şablon: await file(1) });
   assert.equal((await get("", "?version=" + ver.id)).status, 404);
+  const scan = async (name, as) =>
+    new File([await (await get("", "?sample=" + name)).arrayBuffer()], as);
+  const real = {
+    company: "Örnek",
+    start: "2027-07-05",
+    end: "2027-08-02",
+    read: "on",
+    consent: "on",
+    Excel: await scan("ek3", "ek3.xlsx"),
+  };
+  const latest = async (c) =>
+    (await state(c)).rows.reduce((a, b) => (a.id > b.id ? a : b));
+  await post(s, "apply", { ...real, Form: await scan("imzasiz", "a.pdf") });
+  const unsigned = await latest(s);
+  assert.equal(unsigned.status, "error");
+  assert.equal(
+    JSON.parse(unsigned.report).checks.find((c) => c.id === 22).status,
+    "FAIL",
+  );
+  await post(s, "apply", {
+    ...real,
+    id: unsigned.id,
+    Form: await scan("tarama", "b.pdf"),
+  });
+  assert.equal((await latest(s)).status, "review");
+  await post(other, "apply", { ...real, Form: await scan("tarama", "c.pdf") });
+  const borrowed = await latest(other);
+  assert.equal(borrowed.status, "error");
+  assert.ok(borrowed.ek3.some((x) => /numara/.test(x)));
+  const archive = new File(
+    ["soru;cevap\nGemide staj olur mu?;Mühendis varsa olur."],
+    "a.csv",
+  );
+  const blank = await post(other, "apply", {
+    ...real,
+    demo: "on",
+    Form: await scan("tarama", "d.pdf"),
+  });
+  assert.ok(blank.ok && (await latest(other)).ek3.length);
+  assert.ok((await state(admin)).access.length);
+  assert.equal((await state(s)).access, undefined);
+  const guess = { email: "uye@example.test", password: "yanlis" };
+  for (let i = 0; i < 8; i++) await post("", "login", guess, false);
+  const locked = await post(
+    "",
+    "login",
+    { ...guess, password: "Demo-uye" },
+    false,
+  );
+  assert.equal(locked.status, 429);
+  assert.match(
+    (await get()).headers.get("content-security-policy"),
+    /frame-ancestors 'self'/,
+  );
+  await post(s, "importQA", { Arşiv: archive }, false);
+  await post(admin, "importQA", { Arşiv: archive });
+  assert.match(
+    (await (await post(other, "ask", { note: "Gemide staj olur mu?" })).json())
+      .answer,
+    /Mühendis varsa/,
+  );
+  assert.match(
+    (await get(s, "?export=approved&ids=2")).headers.get("content-type"),
+    /json/,
+  );
   console.log(
     "Başvuru, erişim, iki üye, 10 kayıtlık Excel, defter, aktarım, asistan ve şablon testleri geçti.",
   );

@@ -12,6 +12,8 @@ const feasts: Record<number, [string, string]> = {
   2026: ["05-26", "05-30"],
   2027: ["05-15", "05-19"],
 };
+// Güz yarıyıl sonu sınavlarının ilk günü. Staj sonuçlarının son günü bundan çıkar.
+const autumn: Record<number, string> = { 2026: "2027-01-04" };
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const nextDay = (s: string) => iso(new Date(Date.parse(s) + 86400000));
 export function work(s: string, sat: boolean) {
@@ -63,8 +65,8 @@ export function windowCheck(start: string, end: string, sat: boolean) {
     ok: n !== 20 ? false : w[1] ? true : null,
     reason:
       n +
-      " iş günü sayıldı. " +
-      (!w[1] ? "Güz başlangıcı henüz bilinmiyor." : "Gereken süre 20 iş günü."),
+      " iş günü sayıldı. Gereken süre 20 iş günü." +
+      (!w[1] ? " Güz başlangıcı henüz bilinmiyor." : ""),
   };
 }
 const lower = (s: string) => s.trim().toLocaleLowerCase("tr");
@@ -74,7 +76,8 @@ const months =
   );
 export function parseDate(s: string) {
   const m = lower(s).match(/^(\d{1,2})([./-]|\s+)(\d{1,2}|\p{L}+)\2(\d{4})$/u);
-  if (!m) return "";
+  // Ayraç nokta, eğik çizgi veya tiredir. Boşluk yalnız yazıyla ayda geçerlidir.
+  if (!m || (!m[2].trim() && /^\d/.test(m[3]))) return "";
   const month = Number(m[3]) || months.indexOf(m[3]) + 1;
   const d = new Date(Date.UTC(+m[4], month - 1, +m[1]));
   return d.getUTCMonth() + 1 === month &&
@@ -83,7 +86,7 @@ export function parseDate(s: string) {
     ? iso(d)
     : "";
 }
-const filled = (v: string) => !["", "-", "—", "yok"].includes(lower(v));
+const filled = (v: string) => !["", "-", "–", "—", "yok"].includes(lower(v));
 const email = (s: string) => /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(s);
 function phone(v: string, mobile = false) {
   return v.split(mobile ? /$^/ : /[,;/\n]+/).some((x) => {
@@ -97,15 +100,17 @@ function person(s: string, boss = false) {
   const parts = (
     boss
       ? s.replace(
-          /^(?:(?:prof|doç|dr|öğr|gör|arş|üyesi|yrd|müh|uzm|yük|y|av)\.?\s+)+/iu,
+          /^(?:(?:prof|doç|dr|öğr|gör|arş|üyesi|yrd|müh|mühendisi?|uzm|yük|bilg?|elk|mak|av)(?:\.\s*|\s+)|y\.\s*(?=(?:müh|mim)))+/iu,
           "",
         )
       : s
   )
+    .normalize("NFC")
     .trim()
-    .split(/ +/);
+    .split(/\s+/);
   return (
     parts.length >= 2 &&
+    parts.some((p) => !p.endsWith(".")) &&
     parts.every((p) => /^\p{L}{2,}$/u.test(p) || (boss && /^\p{L}\.$/u.test(p)))
   );
 }
@@ -253,7 +258,7 @@ export function evaluate(
     const v = value(k),
       stamp = k + "Stamp",
       empty = !filled(v);
-    const ext = id === 18 && /^(?:dahili\s*)?\d{1,6}$/i.test(v);
+    const ext = id === 18 && /^(?:dahili\s*:?\s*)?\d{1,6}$/i.test(v);
     const ok = empty
       ? filled(value(stamp))
       : k.endsWith("Mail")
@@ -322,7 +327,7 @@ export function evaluate(
         ? extra
           ? null
           : true
-        : ["absent", "pasted", "dry", "wrong"].includes(mark)
+        : ["absent", "pasted", "dry", "wrong", "digital"].includes(mark)
           ? false
           : null,
       (
@@ -332,6 +337,10 @@ export function evaluate(
           pasted: "Yapıştırılmış görüntü bulgusu.",
           dry: "Islak iz koşulu sağlanmadı.",
           wrong: "İlgili kutuda değil.",
+          trace:
+            "Kutuda iz var. Islak olduğunu ve yapıştırılmadığını komisyon kontrol etmeli.",
+          digital:
+            "Dosya taranmış bir kâğıt değil, ıslak iz bulunamaz. Formu yazdırıp imzalatın, ardından tarayıp PDF veya JPG olarak yükleyin.",
         } as Fields
       )[mark] || "İz kesin değerlendirilemedi.",
     );
@@ -350,31 +359,36 @@ export function evaluate(
     value("code") === "KDYS.FR.0296" &&
       value("first") === "19.03.2025" &&
       value("page") === "1/1" &&
-      ((value("revision") === "00" && !value("revDate")) ||
+      ((value("revision") === "00" && !filled(value("revDate"))) ||
         (value("revision") === "01" && value("revDate") === "08.07.2026")),
     "KDYS.FR.0296 · 19.03.2025 · 1/1 · 00 ve boş tarih veya 01 ve 08.07.2026 gerekir.",
   );
+  // Cumartesi alanı ayrı maddedir (13). Okunamadığında iki olasılık da denenir.
+  const satKnown = value("sat") !== "?";
   const win = windowCheck(begin, end, yes("sat"));
+  const other = satKnown ? win : windowCheck(begin, end, true);
+  const twenty = /^20(\s*(iş\s*)?gün\p{L}*)?$/u.test(lower(value("days")));
   add(
     26,
-    "days start end sat",
-    value("days") === "20" && yn("sat") && !!begin && !!end ? win.ok : false,
-    "Formda 20 gün ve geçerli cumartesi bilgisi gerekir. " + win.reason,
+    "days start end",
+    !twenty || !begin || !end ? false : win.ok === other.ok ? win.ok : null,
+    "Formda 20 gün yazmalı ve tarihler arasında tam 20 iş günü olmalı. " +
+      win.reason +
+      (satKnown ? "" : " Cumartesi alanı okunamadı."),
   );
   checks.sort((a, b) => a.id - b.id);
   return {
     source,
     uploaded,
     excluded,
-    overall: excluded
-      ? "EXCLUDED"
-      : checks.some((c) => c.status === "FAIL")
-        ? "FAIL"
-        : checks.some((c) => c.status === "UNCERTAIN")
-          ? "NEEDS_HUMAN"
-          : "PASS",
+    overall: verdict(checks, excluded),
     checks,
   };
+}
+export function verdict(checks: Check[], excluded: boolean) {
+  if (excluded) return "EXCLUDED";
+  if (checks.some((c) => c.status === "FAIL")) return "FAIL";
+  return checks.some((c) => c.status === "UNCERTAIN") ? "NEEDS_HUMAN" : "PASS";
 }
 export function compare(checks: Check[], a: Fields, b: Fields) {
   return checks.map((c) => ({
@@ -390,4 +404,179 @@ export function compare(checks: Check[], a: Fields, b: Fields) {
               ? "Uyumlu"
               : "Farklı",
   }));
+}
+
+// Karara etki etmeyen, yönerge ve el kitabından gelen hatırlatmalar.
+// Yaz okulu aralıkları sınav günlerini de kapsar (yönerge md. 6).
+export const summerSchool: Record<number, [string, string]> = {
+  2026: ["2026-07-27", "2026-09-02"],
+  2027: ["2027-07-19", "2027-08-25"],
+};
+export function advice(start: string, end: string) {
+  const notes: string[] = [];
+  if (!start) return notes;
+  if (new Date(start).getUTCDay() !== 1)
+    notes.push(
+      "El kitabına göre staj, özel bir durum yoksa pazartesi günü başlamalı.",
+    );
+  const school = summerSchool[+start.slice(0, 4)];
+  if (school && end && start <= school[1] && end >= school[0])
+    notes.push(
+      "Tarihler yaz okuluyla çakışıyor. Yaz okulundan ders alan öğrenci bu tarihlerde staj yapamaz.",
+    );
+  return notes;
+}
+// Yönerge md. 7/ğ: sonuçlar, defterin teslim edildiği yarıyılın
+// sınavlarından en geç 15 gün önce açıklanır.
+export function resultsDue(end: string) {
+  const exam = autumn[+end.slice(0, 4)];
+  return exam ? iso(new Date(Date.parse(exam) - 15 * 86400000)) : "";
+}
+// Komisyonun Ayarlar’dan girdiği yıllık takvim, kayıtlı takvimin yerine geçer.
+export type Term = {
+  year: number;
+  open: string;
+  fall: string;
+  school0: string;
+  school1: string;
+  feast0: string;
+  feast1: string;
+  book: string;
+  exam: string;
+};
+export const term = (year: number): Term => ({
+  year,
+  open: windows[year]?.[0] || "",
+  fall: windows[year]?.[1] ? nextDay(windows[year][1]) : "",
+  school0: summerSchool[year]?.[0] || "",
+  school1: summerSchool[year]?.[1] || "",
+  feast0: feasts[year] ? year + "-" + feasts[year][0] : "",
+  feast1: feasts[year] ? year + "-" + feasts[year][1] : "",
+  book: announced[year] || "",
+  exam: autumn[year] || "",
+});
+export function termError(t: Term) {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const own = [t.open, t.fall, t.school0, t.school1, t.feast0, t.feast1];
+  if (!Number.isInteger(t.year) || t.year < 2023 || t.year > 2100)
+    return "Yıl geçersiz.";
+  if (
+    [...own, t.book, t.exam].some(
+      (d) =>
+        d && (!day.test(d) || isNaN(Date.parse(d)) || iso(new Date(d)) !== d),
+    )
+  )
+    return "Tarihlerden biri geçersiz.";
+  if (own.some((d) => d && +d.slice(0, 4) !== t.year))
+    return (
+      "Yaz, bayram ve güz başlangıcı tarihleri " + t.year + " yılında olmalı."
+    );
+  if (!t.open) return "Yaz stajının başlayabileceği ilk günü girin.";
+  if (!t.feast0 || !t.feast1 || t.feast1 < t.feast0)
+    return "Kurban Bayramı’nın ilk ve son gününü sırasıyla girin.";
+  if (!!t.school0 !== !!t.school1 || t.school1 < t.school0)
+    return "Yaz okulunun ilk ve son gününü birlikte ve sırasıyla girin.";
+  if (t.fall && t.fall <= t.open)
+    return "Güz başlangıcı yaz döneminden sonra olmalı.";
+  if ((t.book || t.exam) && !t.fall) return "Önce güz başlangıcını girin.";
+  if ((t.book && t.book < t.fall) || (t.exam && t.exam <= t.fall))
+    return "Defter son günü ve güz sınavları güz başlangıcından sonra olmalı.";
+  return "";
+}
+export function applyTerms(list: Term[]) {
+  for (const t of list) {
+    const y = t.year;
+    windows[y] = [
+      t.open,
+      t.fall ? iso(new Date(Date.parse(t.fall) - 86400000)) : "",
+    ];
+    feasts[y] = [t.feast0.slice(5), t.feast1.slice(5)];
+    if (t.school0) summerSchool[y] = [t.school0, t.school1];
+    else delete summerSchool[y];
+    if (t.book) announced[y] = t.book;
+    else delete announced[y];
+    if (t.exam) autumn[y] = t.exam;
+    else delete autumn[y];
+  }
+}
+// Bölüm bir yaz için son gün ilan ettiyse o geçerlidir. ceng.balikesir.edu.tr/staj
+const announced: Record<number, string> = { 2026: "2026-10-30" };
+// Yönerge md. 7/d: defter, stajı izleyen yarıyılın ilk 30 günü içinde teslim edilir.
+export function bookDue(end: string) {
+  const year = +end.slice(0, 4),
+    close = windows[year]?.[1];
+  if (announced[year]) return announced[year];
+  // Güz, yaz aralığının ertesi günü başlar. 30. gün bu günden 29 gün sonradır.
+  return close ? iso(new Date(Date.parse(close) + 30 * 86400000)) : "";
+}
+export function bookNote(end: string, day: string) {
+  const due = bookDue(end);
+  if (!due)
+    return "Defter, güz yarıyılının ilk 30 günü içinde teslim edilir. Güz başlangıcı açıklanınca son gün burada görünür.";
+  const shown = due.split("-").reverse().join(".");
+  return day > due
+    ? "Defterin son teslim günü " +
+        shown +
+        " idi. Yönerge geciken defterin kabul edilmeyeceğini yazar. Son kararı komisyon verir."
+    : "Defterin son teslim günü " + shown + ".";
+}
+// Komisyona yönergeden hatırlatmalar. Kararı değiştirmez.
+type Period = { start: string; end: string };
+export function concerns(
+  r: Period & { no: string; status: string },
+  others: Period[],
+  today: string,
+) {
+  const notes = advice(r.start, r.end);
+  const count = (sat: boolean) => {
+    let n = 0;
+    for (let s = r.start; s <= r.end && n <= 200; s = nextDay(s))
+      n += work(s, sat);
+    return n;
+  };
+  if (r.start.slice(0, 4) <= r.no.slice(0, 4))
+    notes.push(
+      "Öğrenci ilk bahar yarıyılını tamamlamadan staj yapamaz (yönerge md. 4).",
+    );
+  if (r.start <= r.end && count(false) !== 20 && count(true) === 20)
+    notes.push(
+      "Süre cumartesilerle doluyor. Cumartesi çalışması komisyon onayına tabidir (yönerge md. 5).",
+    );
+  if (others.some((o) => o.start <= r.end && o.end >= r.start))
+    notes.push("Öğrencinin bu tarihlerle çakışan başka bir staj kaydı var.");
+  if (others.length >= 3)
+    notes.push(
+      "Öğrencinin " +
+        others.length +
+        " staj kaydı daha var. Toplam süre en çok 60 iş günüdür (yönerge md. 5).",
+    );
+  const left = Math.round((Date.parse(r.start) - Date.parse(today)) / 86400000);
+  if (left >= 0 && left < 10)
+    notes.push(
+      "Başlangıca " +
+        left +
+        " gün kaldı. Sigorta işlemleri en az 10 gün önce bitmeliydi (yönerge md. 7).",
+    );
+  return notes;
+}
+export const exams: Record<number, { final: string; resit: string }> = {
+  2023: { final: "05.06–16.06.2023", resit: "03.07–07.07.2023" },
+  2024: { final: "29.05–04.06.2024", resit: "10.06–14.06.2024" },
+  2025: { final: "23.05–01.06.2025", resit: "16.06–20.06.2025" },
+  2026: { final: "17.06–30.06.2026", resit: "08.07–14.07.2026" },
+  2027: { final: "10.06–18.06.2027", resit: "28.06–02.07.2027" },
+};
+// Yönerge md. 7/ğ: sonuca itiraz süresi, ilanı izleyen beş iş günüdür.
+export function appealDue(at: string) {
+  let day = at;
+  for (let n = 0; n < 5;) {
+    day = nextDay(day);
+    // Yarım gün de iş günüdür. Yılbaşı, 23 Nisan, 1 ve 19 Mayıs düşülür.
+    if (
+      work(day, false) &&
+      !["01-01", "04-23", "05-01", "05-19"].includes(day.slice(5))
+    )
+      n++;
+  }
+  return day;
 }
