@@ -98,6 +98,38 @@ try {
   assert.equal(own.slip, undefined);
   assert.equal(own.summary, null);
   assert.doesNotMatch(own.files, /Sicil/);
+  // Denetleme raporu öğrenciye görünmez, olumsuzken staj onaylanmaz.
+  const visit = {
+    id: 1,
+    day: "2026-08-12",
+    inspector: "Kurul",
+    note: "Yerinde yok",
+  };
+  await post(
+    member,
+    "inspect",
+    { ...visit, result: "no", day: "2026-09-12" },
+    false,
+  );
+  await post(member, "inspect", { ...visit, result: "" }, false);
+  await post(s, "inspect", { ...visit, result: "yes" }, false);
+  await post(member, "inspect", {
+    ...visit,
+    result: "no",
+    Denetim: await sample(0),
+  });
+  assert.equal((await row(s, 1)).inspections, undefined);
+  assert.doesNotMatch((await row(s, 1)).files, /Denetim/);
+  const report = JSON.parse((await row(chair, 1)).files).find(
+    (f) => f.kind === "Denetim",
+  );
+  assert.equal(
+    (await fetch(url + "?file=" + report.id, { headers: { cookie: s } }))
+      .status,
+    404,
+  );
+  await post(chair, "accept", { id: 1 });
+  await post(chair, "finalize", { id: 1 }, false);
   // Kısmi ret, itiraz ve itirazın iki sonucu.
   for (const days of ["", "20", "-1", "2.5"])
     await post(chair, "refuse", { id: 1, days, note: "Eksik" }, false);
@@ -155,6 +187,15 @@ try {
   // Resmî kaydı olan öğrencinin talebi komisyona gider.
   await post(s, "deleteRequest", { password: "Demo-1" });
   const office = await state(chair);
+  for (const kind of [
+    "Yeni başvuru",
+    "Defter yüklendi",
+    "Staj sonucuna itiraz",
+  ])
+    assert.ok(
+      office.inbox.some((n) => n.message.startsWith(kind)),
+      kind,
+    );
   assert.equal(office.erasures.length, 1);
   const target = office.erasures[0];
   await post(chair, "removeUser", { id: target.id, name: "Başka" }, false);
@@ -164,6 +205,7 @@ try {
   await post(chair, "removeUser", { id: target.id, name: target.name });
   const left = await state(chair);
   assert.ok(!left.rows.some((r) => r.owner === target.id));
+  assert.ok(!JSON.stringify(left.inbox).includes(target.name));
   assert.ok(!JSON.stringify(left.destructions).includes(target.name));
   assert.equal((await state(s)).user, undefined);
   console.log(

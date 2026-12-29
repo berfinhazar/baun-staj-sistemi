@@ -23,9 +23,11 @@ export function Record({
   send,
   submit,
   file,
+  today,
 }: {
   r: RecordRow;
   member: boolean;
+  today: string;
   chair: boolean;
   research: boolean;
   open: boolean;
@@ -339,6 +341,67 @@ export function Record({
               {s === "accepted" &&
                 !!r.received &&
                 button("finalize", "Stajı onayla")}
+              {!!r.inspections?.length && (
+                <section>
+                  <h4>Denetleme kurulu raporu</h4>
+                  {r.inspections.map((x) => (
+                    <p key={x.id} className={x.positive ? undefined : "hint"}>
+                      <b>{x.positive ? "Olumlu" : "Olumsuz"}</b> · {date(x.day)}{" "}
+                      · {x.inspector} · {x.note}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {["active", "book", "redo", "accepted", "objected"].includes(s) &&
+                r.start <= today && (
+                  <details>
+                    <summary>Denetleme raporu ekle</summary>
+                    <form
+                      className="uploadLine"
+                      onSubmit={submit("inspect", r.id)}
+                    >
+                      <label className="short">
+                        Denetim günü
+                        <input
+                          name="day"
+                          type="date"
+                          required
+                          min={r.start}
+                          max={r.end < today ? r.end : today}
+                        />
+                      </label>
+                      <label className="short">
+                        Sonuç
+                        <select name="result" required defaultValue="">
+                          <option value="">Seçin</option>
+                          <option value="yes">Olumlu</option>
+                          <option value="no">Olumsuz</option>
+                        </select>
+                      </label>
+                      <label>
+                        Denetleyen
+                        <input name="inspector" required maxLength={120} />
+                      </label>
+                      <label>
+                        Açıklama
+                        <input name="note" required maxLength={600} />
+                      </label>
+                      <label>
+                        Taranmış rapor (isteğe bağlı)
+                        <input
+                          name="Denetim"
+                          type="file"
+                          accept=".pdf,.docx,.jpg,.jpeg"
+                        />
+                      </label>
+                      <button>Raporu kaydet</button>
+                    </form>
+                    <small>
+                      Öğrenci bu raporu görmez. Olumsuz rapor varken staj
+                      onaylanamaz.
+                    </small>
+                  </details>
+                )}
               {["book", "accepted"].includes(s) && (
                 <details>
                   <summary>Stajı reddet veya bir bölümünü kabul et</summary>

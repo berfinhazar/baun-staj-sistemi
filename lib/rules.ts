@@ -441,7 +441,7 @@ export function bookNote(end: string, day: string) {
   return day > due
     ? "Defterin son teslim günü " +
         shown +
-        " idi. Geciken defterin kabulüne komisyon karar verir."
+        " idi. Yönerge geciken defterin kabul edilmeyeceğini yazar. Son kararı komisyon verir."
     : "Defterin son teslim günü " + shown + ".";
 }
 // Komisyona yönergeden hatırlatmalar. Kararı değiştirmez.

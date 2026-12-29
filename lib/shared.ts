@@ -49,6 +49,13 @@ export type RecordRow = {
   abroad: number;
   verified?: number;
   slip?: string;
+  inspections?: {
+    id: number;
+    day: string;
+    inspector: string;
+    positive: number;
+    note: string;
+  }[];
   outcome?: {
     days: number;
     reason: string;

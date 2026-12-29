@@ -22,6 +22,7 @@ export function eraseApp(id: number) {
     "images",
     "books",
     "slips",
+    "inspections",
     "outcomes",
     "originals",
     "delivery",
@@ -72,6 +73,17 @@ export function eraseUser(id: number, who: number, why: string) {
       run("DELETE FROM " + t + " WHERE owner=?", id);
     for (const t of ["sessions", "codes"])
       run("DELETE FROM " + t + " WHERE uid=?", id);
+    // Komisyonun bildirimlerinde de öğrencinin adı kalmaz.
+    const tail =
+      " · " + String(one("SELECT name FROM users WHERE id=?", id)?.name);
+    const about =
+      " FROM notes WHERE owner IN (SELECT id FROM users WHERE admin>0) AND substr(message,-?)=?";
+    run(
+      "DELETE FROM outbox WHERE note IN (SELECT id" + about + ")",
+      tail.length,
+      tail,
+    );
+    run("DELETE" + about, tail.length, tail);
     run("DELETE FROM users WHERE id=?", id);
     log(
       who,
@@ -109,7 +121,7 @@ export function exportUser(id: number) {
   const apps = all("SELECT * FROM apps WHERE owner=? ORDER BY id", id).map(
     (a) => {
       for (const f of all(
-        "SELECT id,kind,ext,data FROM files WHERE app=? AND kind!='Sicil'",
+        "SELECT id,kind,ext,data FROM files WHERE app=? AND kind NOT IN ('Sicil','Denetim')",
         a.id as number,
       ))
         out["basvuru-" + a.id + "/" + f.kind + "-" + f.id + "." + f.ext] =
@@ -142,7 +154,7 @@ export function exportUser(id: number) {
           "SELECT message,created FROM notes WHERE owner=? ORDER BY id",
           id,
         ),
-        not: "Gizli nitelikteki staj sicil fişi bu dosyada yer almaz, komisyondan istenebilir.",
+        not: "Gizli nitelikteki staj sicil fişi ve denetleme raporu bu dosyada yer almaz, komisyondan istenebilir.",
       },
       null,
       2,

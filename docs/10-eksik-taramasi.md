@@ -22,6 +22,7 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Taranmış defter Ollama olmadan özetlenmiyordu | Yerel OCR; eksik gün, kopya sayfa ve kaşesiz sayfa uyarısı |
 | Sicil fişi yalnız arşivleniyordu | Beş not okunur, numara ve tarih karşılaştırılır |
 | Yalnız başkan karar veriyordu (md. 7/e) | Üye de karar verir, geçmişte kararı verenin adı görünür |
+| Denetleme kurulu raporu yoktu (md. 7/ç) | Komisyon rapor ekler. Son rapor olumsuzken staj onaylanmaz |
 
 ## Kalanlar
 
@@ -31,7 +32,6 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Üniversitenin saklama planındaki süre. Bulunamadı, 5 yıl varsayıldı | KVKK |
 | OBS veya üniversite hesabıyla giriş. Numaranın gerçekten o kişiye ait olduğunu komisyon doğrular | Güvenlik |
 | Başka bölümler. Numara kuralı ve formlar Bilgisayar Mühendisliği’ne özel | Transkript |
-| Denetleme kurulu raporu | Yönerge md. 7/ç |
 | Gerçek evrak ve el yazısıyla deneme | Transkript |
 
 `OPENAI_API_KEY` tanımlanırsa öğrenci soruları yurt dışındaki bir servise gider. Gerçek kullanımda boş kalmalıdır. Hoca bulut servisini yalnız ödev aşamasında ve sahte evrakla serbest bıraktı.

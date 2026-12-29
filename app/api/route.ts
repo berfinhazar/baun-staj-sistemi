@@ -252,7 +252,7 @@ export async function GET(req: NextRequest) {
     });
   if (q.has("file")) {
     const f = one(
-      "SELECT data,ext,kind,app FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (? OR (?=2 AND kind='Form') OR (owner=? AND kind!='Sicil'))",
+      "SELECT data,ext,kind,app FROM files JOIN apps ON app=apps.id WHERE files.id=? AND (? OR (?=2 AND kind='Form') OR (owner=? AND kind NOT IN ('Sicil','Denetim')))",
       Number(q.get("file")),
       Number(lead),
       u.admin,
@@ -286,7 +286,7 @@ export async function GET(req: NextRequest) {
     u.id,
   ).map((r) => {
     const files = all(
-      "SELECT id,kind,ext,created FROM files WHERE app=? AND (? OR (?=2 AND kind='Form') OR (kind!='Sicil' AND ?=0)) ORDER BY id DESC",
+      "SELECT id,kind,ext,created FROM files WHERE app=? AND (? OR (?=2 AND kind='Form') OR (kind NOT IN ('Sicil','Denetim') AND ?=0)) ORDER BY id DESC",
       r.id,
       Number(lead),
       u.admin,
@@ -361,6 +361,12 @@ export async function GET(req: NextRequest) {
         outcome && (!u.admin || lead)
           ? { ...outcome, due: appealDue(String(outcome.at).slice(0, 10)) }
           : undefined,
+      inspections: lead
+        ? all(
+            "SELECT id,day,inspector,positive,note FROM inspections WHERE app=? ORDER BY id DESC",
+            r.id,
+          )
+        : undefined,
       slip: lead
         ? one("SELECT summary FROM slips WHERE app=?", r.id)?.summary
         : undefined,
@@ -1011,15 +1017,16 @@ export async function POST(req: NextRequest) {
         );
         docs.forEach((d) => save(app, d));
         hashes.forEach((h) => run("INSERT INTO images VALUES(?,?)", app, h));
+        const stop =
+          result.overall === "FAIL" ||
+          result.excluded ||
+          mismatch ||
+          otherStudent ||
+          table.length > 0;
+        if (!stop) tellOffice("Yeni başvuru · " + u.name);
         advance(
           app,
-          result.overall === "FAIL" ||
-            result.excluded ||
-            mismatch ||
-            otherStudent ||
-            table.length
-            ? "error"
-            : "review",
+          stop ? "error" : "review",
           (mismatch
             ? "Başvuruda girdiğin tarih, ücret veya yurt dışı bilgisi formdakinden farklı. "
             : "") +
@@ -1212,7 +1219,11 @@ export async function POST(req: NextRequest) {
     }
     const doc = ["Defter", "Onay", "Sicil"].includes(action)
       ? await readFile(form, action)
-      : null;
+      : action === "inspect" &&
+          decides(u) &&
+          (form.get("Denetim") as File)?.size
+        ? await readFile(form, "Denetim")
+        : null;
     // Sicil fişi gizlidir. Notlar yalnız komisyonun gördüğü tabloda durur.
     let slipText = "";
     if (doc && action === "Sicil" && decides(u)) {
@@ -1244,7 +1255,10 @@ export async function POST(req: NextRequest) {
       };
       const is = (...s: string[]) => s.includes(String(r.status));
       if (!u.admin) {
-        if (action === "appeal" && is("error")) return move("appeal", note);
+        if (action === "appeal" && is("error")) {
+          tellOffice("Ön kontrole itiraz · " + u.name);
+          return move("appeal", note);
+        }
         if (
           action === "Defter" &&
           doc &&
@@ -1253,6 +1267,7 @@ export async function POST(req: NextRequest) {
         ) {
           save(id, doc);
           run("DELETE FROM books WHERE app=?", id);
+          tellOffice("Defter yüklendi · " + u.name);
           return move("book");
         }
         const o = one("SELECT * FROM outcomes WHERE app=?", id);
@@ -1304,6 +1319,45 @@ export async function POST(req: NextRequest) {
         if (action === "approve") return move("approved");
         if (action === "reject" && note) return move("revise", note);
       }
+      // Yönerge md. 7/ç: denetim raporu yalnız komisyonda görünür.
+      if (
+        action === "inspect" &&
+        is("active", "book", "redo", "accepted", "objected")
+      ) {
+        const day = get("day"),
+          inspector = get("inspector").slice(0, 120),
+          result = get("result");
+        if (
+          !z.iso.date().safeParse(day).success ||
+          day < String(r.start) ||
+          day > String(r.end) ||
+          day > today()
+        )
+          return fail("Denetim günü staj tarihleri içinde ve geçmişte olmalı.");
+        if (!inspector || !note || !["yes", "no"].includes(result))
+          return fail("Denetleyen kişiyi, sonucu ve açıklamayı girin.");
+        run(
+          "INSERT INTO inspections(app,day,inspector,positive,note,who) VALUES(?,?,?,?,?,?)",
+          id,
+          day,
+          inspector,
+          Number(result === "yes"),
+          note,
+          u.id,
+        );
+        if (doc) save(id, doc);
+        return success;
+      }
+      if (
+        action === "finalize" &&
+        one(
+          "SELECT positive FROM inspections WHERE app=? ORDER BY id DESC LIMIT 1",
+          id,
+        )?.positive === 0
+      )
+        return fail(
+          "Son denetleme raporu olumsuz. Stajı reddedin veya yeni bir rapor ekleyin.",
+        );
       if (action === "refuse" && is("book", "accepted")) {
         const days = Number(get("days") || "x");
         if (!note || !Number.isInteger(days) || days < 0 || days > 19)

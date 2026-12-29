@@ -158,6 +158,7 @@ db.transaction(() => {
     "outcomes",
     "originals",
     "delivery",
+    "inspections",
   ])
     add(t, rows(t), ofApp);
   add("votes", rows("votes"), (r) =>

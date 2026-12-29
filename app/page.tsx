@@ -137,6 +137,12 @@ export default function Page() {
     );
     return () => clearInterval(t);
   }, [v.user?.name, busy, chat, tab]);
+  // Başarı bildirimi kendiliğinden kapanır, hata iletisi kalır.
+  useEffect(() => {
+    if (msg !== "İşlem kaydedildi.") return;
+    const t = setTimeout(() => flash(""), 5000);
+    return () => clearTimeout(t);
+  }, [msg]);
   const [thread, setThread] = useState<string | null>(null);
   const [afterLogin, setAfterLogin] = useState(false);
   function nav(t: string) {
@@ -884,6 +890,7 @@ export default function Page() {
                       r={r}
                       member={member}
                       chair={chair}
+                      today={v.today}
                       research={!!v.research}
                       open={opened === r.id}
                       toggle={() => open(opened === r.id ? 0 : r.id)}

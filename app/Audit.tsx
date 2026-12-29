@@ -16,6 +16,7 @@ export const fileNames: Record<string, string> = {
   Onay: "İmzalı onay belgesi",
   Defter: "Staj defteri",
   Sicil: "Sicil fişi",
+  Denetim: "Denetleme raporu",
 };
 const verdicts: Record<string, string> = {
   PASS: "Ön kontrol temiz",
