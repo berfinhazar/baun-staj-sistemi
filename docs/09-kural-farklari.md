@@ -9,7 +9,7 @@ Denetim kuralları, staj yönergesi ve el kitabı bazı konularda farklı bilgi 
 | Yaz okulu | Çakışma yaz okulundan ders alan öğrenciye yasak. Sınav günleri de sayılır. Uygulama ders kaydını bilmediği için uyarır. | Yönerge md. 6 |
 | Defter teslimi | Stajı izleyen yarıyılın ilk 30 günü. Bölüm ayrı tarih ilan ederse o geçerli. | Yönerge md. 7/d. [Bölüm sayfası](https://ceng.balikesir.edu.tr/staj) 2026 yazı için 30.10.2026 ilan etti. |
 | 2027 güz açılışı | Bekleniyor. 2027 stajlarında md. 26 komisyona kalır. | 2027–2028 takvimi [Öğrenci İşleri](https://oidb.balikesir.edu.tr/akademik-takvim) sayfasında yok. |
-| 21 iş günü | Karar bekliyor. Şimdilik tam 20 iş günü istenir. | Md. 26 tam 20 istiyor, el kitabı bir gün fazlasını kabul ediyor. |
+| Staj uzunluğu | Tam 20 iş günü. 21 gün kabul edilmez. | EK-1 md. 26. El kitabındaki “1 gün fazla olsa da olur” ifadesi uygulanmaz. |
 
 Geciken defter sistemden otomatik dönmez. Uygulama gecikmeyi gösterir, kararı komisyon verir. Yönerge geciken dosyanın kabul edilmeyeceğini yazar.
 
