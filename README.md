@@ -117,7 +117,7 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 
 ## Sınırlar
 
-Eğitim örnekleri ve hazır kararlar deneme içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
+Eğitim örnekleri ve hazır kararlar deneme içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri, [bölüm staj sistemindeki](https://staj.civa.gen.tr/bilgi) soru-cevaplar ve komisyonun kayıtlı yanıtlarında arama yapar. Ek soru arşivi **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
 
 Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Canlı sitede kayıt kodu ve yanıt e-postaları denendi. Gerçek belge, el yazısı, Ollama ile görsel model, Telegram ve telefon bildirimi teslimi denenmedi. Canlı sitede görsel model yoktur. Belgeler OCR ve kurallarla okunur, ıslak imza ve kaşeye komisyon karar verir. WhatsApp bildirimi yoktur. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
 

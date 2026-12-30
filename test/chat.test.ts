@@ -6,6 +6,8 @@ process.env.OPENAI_API_KEY = "";
 const { ready, all, one } = await import("../lib/db");
 const { chatReply, review, grounded } = await import("../lib/chat");
 const { catalog, documentParts } = await import("../lib/catalog");
+const { factAnswer } = await import("../lib/assistant");
+const { work, uploadBy } = await import("../lib/rules");
 const { faq } = await import("../lib/shared");
 await ready;
 test("Öğrenci sohbetinde bağlam, komisyon onayı ve düzeltme", async () => {
@@ -280,6 +282,28 @@ test("Kesin yanıt yoksa en yakın kaynak verilir, soru yine komisyona gider", a
   assert.match(none.answer, /komisyona/i);
   assert.match(
     (await chatReply("Hastalanırsam stajım ne olur?", 0, "")).answer,
-    /önceden bildirin/,
+    /komisyona bildirin/,
   );
+});
+
+test("Bölüm staj sistemindeki resmî yanıtlar verilir", () => {
+  for (const [q, want] of [
+    ["Fiziksel defteri elden getirmem gerekiyor mu?", /yalnız istenirse/],
+    ["Sicil fişi zarfına kaşe şart mı, imza yeter mi?", /yalnız imza yetmez/],
+    ["Erasmus stajı zorunlu staj yerine geçer mi?", /^Evet/],
+    ["Camscanner logosu sorun olur mu?", /sorun olmaz/],
+    ["Belgeleri fotoğraf çeksem olur mu?", /fark etmez/],
+    ["Sadece stajım kaldı, ne zaman yapabilirim?", /yıl boyunca/],
+    ["Haftada iki gün staj yapabilir miyim?", /en az üç gün/],
+    ["Rapor aldım ne yapmalıyım?", /mfstaj/],
+    ["Yaz stajı başvurusu en son ne zaman?", /16\.07\.2027/],
+    ["28 Ekim iş günü mü?", /tam iş günü/],
+    ["Cumartesi çalışmak için onay gerekiyor mu?", /onay almanız gerekmez/],
+    ["Kamu kurumunda EK-2 gerekli mi?", /gerekmez/],
+  ] as [string, RegExp][])
+    assert.match(factAnswer(q), want, q);
+  assert.equal(factAnswer("Denetim raporu nedir?"), "");
+  assert.equal(work("2026-10-28", false), 1);
+  assert.equal(uploadBy("2027-08-16"), "2027-07-16");
+  assert.equal(uploadBy("2027-07-05"), "2027-06-15");
 });

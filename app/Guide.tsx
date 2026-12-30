@@ -18,7 +18,15 @@ import {
   UserCheck,
   type LucideIcon,
 } from "lucide-react";
-import { exams, iso, nextDay, summerSchool, windows, work } from "../lib/rules";
+import {
+  applying,
+  exams,
+  nextDay,
+  summerSchool,
+  uploadBy,
+  windows,
+  work,
+} from "../lib/rules";
 import { season } from "../lib/assistant";
 import { documentURL } from "../lib/catalog";
 import type { RecordRow, Stage } from "../lib/shared";
@@ -116,7 +124,7 @@ const phases: [string, Step[]][] = [
       [
         UserCheck,
         "Komisyon onayını bekle",
-        "Sonuç, seçtiğin kanaldan bildirim olarak gelir.",
+        "Sonuç bildirim olarak gelir. Onaydan sonra formun ıslak imzalı aslını bölüm sekreterliğine ver.",
         "Komisyon",
       ],
       [
@@ -155,7 +163,7 @@ const phases: [string, Step[]][] = [
       [
         BadgeCheck,
         "Sicil fişini teslim et",
-        "Firmanın doldurduğu fişi mühürlü zarfta komisyona ver.",
+        "Zarfın kapağını iş yeri kaşeler. Defterini yükledikten sonra zarfı elden ver.",
         "Firma, öğrenci",
         [[11, "Sicil fişi"]],
       ],
@@ -245,10 +253,18 @@ export function KeyDates({ today }: { today: string }) {
   let first = w[0];
   while (!work(first, false) || new Date(first).getUTCDay() !== 1)
     first = nextDay(first);
-  const deadline = iso(new Date(Date.parse(first) - 20 * 86400000));
+  const deadline = uploadBy(first);
   const list: [string, string][] = [
     ["Yarıyıl sonu sınavları", exams[year]?.final],
     ["Bütünleme sınavları", exams[year]?.resit],
+    ...(applying[year]
+      ? [
+          ["Başvuru dönemi", applying[year].map(show).join(" – ")] as [
+            string,
+            string,
+          ],
+        ]
+      : []),
     ["İlk pazartesi başlangıcı", show(first)],
     ["Bu başlangıç için son yükleme", show(deadline)],
     ...(school

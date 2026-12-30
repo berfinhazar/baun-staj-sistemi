@@ -108,7 +108,7 @@ export function Slips({
       <p>
         Fişleri tarayıcıya koyup tek PDF olarak alın. Her sayfa bir fiş sayılır.
         Öğrenci numarası okunur, fiş doğru kayda eklenir ve zarf teslim alınmış
-        olur.
+        olur. Defteri yüklenmemiş öğrencinin fişi alınmaz.
       </p>
       <label className="drop">
         Taranmış fişler · PDF veya JPG

@@ -106,6 +106,7 @@ export default function Page() {
         .replace(/[- ]/g, "")
         .includes(docSearch.toLocaleLowerCase("tr").replace(/[- ]/g, "")),
   );
+  const [free, setFree] = useState(false);
   const [paid, pay] = useState(false),
     [edit, change] = useState<RecordRow>(),
     [filter, select] = useState(""),
@@ -399,6 +400,21 @@ export default function Page() {
               <button className="light" onClick={() => send("appeal", r.id)}>
                 İtiraz et, belgem doğru
               </button>
+            )}
+            {["error", "revise", "review"].includes(s) && (
+              <details className="withdraw">
+                <summary>Başvuruyu geri çek</summary>
+                <p>
+                  Başvurun ve belgelerin silinir. Komisyon incelemeye başladıysa
+                  geri çekilemez.
+                </p>
+                <button
+                  className="danger"
+                  onClick={() => send("withdraw", r.id)}
+                >
+                  Geri çek ve sil
+                </button>
+              </details>
             )}
             {signed && (
               <a
@@ -1182,6 +1198,18 @@ export default function Page() {
                 />{" "}
                 Ücretli staj
               </label>
+              {paid && (
+                <label>
+                  <input
+                    name="noEk2"
+                    type="checkbox"
+                    checked={free}
+                    onChange={(e) => setFree(e.target.checked)}
+                  />{" "}
+                  İş yeri kamu kurumu ya da devlet katkısı istemiyor, EK-2
+                  gerekmiyor
+                </label>
+              )}
               <label>
                 <input
                   name="abroad"
@@ -1190,7 +1218,7 @@ export default function Page() {
                 />{" "}
                 Yurt dışında yapacağım
               </label>
-              <h3>Gerekli belgeler · {paid ? 3 : 2}</h3>
+              <h3>Gerekli belgeler · {paid && !free ? 3 : 2}</h3>
               {v.demo && (
                 <label>
                   <input
@@ -1237,7 +1265,7 @@ export default function Page() {
                   <p>
                     <Documents
                       text={
-                        paid
+                        paid && !free
                           ? "EK-1, EK-3 Excel tablosu ve EK-2"
                           : "EK-1 ve EK-3 Excel tablosu"
                       }
@@ -1272,7 +1300,7 @@ export default function Page() {
                   </details>
                 </>
               )}
-              {paid && upload("Ek-2")}
+              {paid && !free && upload("Ek-2")}
               <p>
                 {v.demo && "Yalnızca kurgu belge yükleyin. "}
                 Belgeler bu sunucuda şifreli saklanır, yalnız komisyon görür.

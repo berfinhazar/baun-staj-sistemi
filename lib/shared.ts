@@ -28,7 +28,7 @@ export const guidance: Record<Stage, string> = {
   sent: "Başvurun staj bürosuna iletildi. Stajdan önce işe giriş bildirgeni kontrol et.",
   active:
     "Onay belgeni indir. Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
-  book: "Defterin inceleniyor. Sicil fişini mühürlü zarfta komisyona teslim ettiğinden emin ol.",
+  book: "Defterin inceleniyor. İş yerinin kaşelediği sicil zarfını komisyona elden ver.",
   redo: "Komisyonun belirttiği sayfaları düzeltip defteri yeniden yükle.",
   accepted: "Defterin kabul edildi. Sicil fişinin teslim durumunu kontrol et.",
   finalized:
@@ -213,11 +213,14 @@ export const faq = [
     "Ücretsiz staj için hangi belgeler gerekli?",
     "EK-1 yaz stajı kabul formu ve EK-3 Excel tablosu yeterli.",
   ],
-  ["Ek-2 ne zaman gerekir?", "Ücret alacaksanız EK-2 belgesini de doldurun."],
+  [
+    "Ek-2 ne zaman gerekir?",
+    "Ücret alacaksanız ve iş yeri devlet katkısı isteyecekse EK-2 belgesini doldurun. Kamu kurumunda gerekmez.",
+  ],
   ["Başvurumu kim inceler?", "Son kararı staj komisyonu verir."],
   [
     "Staj sicil fişini nasıl teslim ederim?",
-    "Staj sicil fişi işveren tarafından doldurulur. Mühürlü zarfı komisyona elden verin.",
+    "Staj sicil fişi işveren tarafından doldurulur. Zarfın kapandığı yeri iş yeri kaşeler veya mühürler, yalnız imza yetmez. Defterinizi yükledikten sonra zarfı komisyona elden verin.",
   ],
   [
     "Defteri ne zaman yüklerim?",
@@ -288,6 +291,6 @@ export const faq = [
   ],
   [
     "Staj bürosuna sigortayla ilgili nasıl ulaşabilirim?",
-    "Bölümün staj sayfasında sigorta işlemleri için mfstaj@balikesir.edu.tr adresi belirtiliyor.",
+    "Sigorta, tarih değişikliği, rapor ve EK-2 için mfstaj@balikesir.edu.tr adresine yazın.",
   ],
 ];

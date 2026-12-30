@@ -114,6 +114,15 @@ try {
     "f.pdf",
   );
   assert.equal(of(1).received, 0);
+  // Defter yüklenmeden fiş alınmaz.
+  const early = await post(D, hoca, "slipAuto", { Sicil: slip });
+  assert.match(early.unmatched, /defterini henüz yüklemedi/);
+  await post(D, hoca, "receive", { id: 1 }, false);
+  const db = new Database(join(dir, "demo.sqlite"), { timeout: 8000 });
+  db.pragma("cipher='sqlcipher'");
+  db.pragma("key='" + readFileSync(join(dir, "demo.sqlite.key"), "utf8") + "'");
+  const stage = (s) => db.prepare("UPDATE apps SET status=? WHERE id=1").run(s);
+  stage("book");
   const auto = await post(D, hoca, "slipAuto", { Sicil: slip });
   assert.equal(auto.name, "Deniz Örnek", JSON.stringify(auto));
   v = await state(D, hoca);
@@ -123,13 +132,14 @@ try {
   const count = (r) =>
     JSON.parse(r.files).filter((f) => f.kind === "Sicil").length;
   assert.equal(count(of(1)), 1);
+  stage("active");
   const blank = new File(
     [readFileSync("belgeler/ornek/taranmis-ek-1.pdf")],
     "b.pdf",
   );
   assert.ok((await post(D, hoca, "slipAuto", { Sicil: blank })).unmatched);
-  const byHand = await post(D, hoca, "slipAuto", { id: 3, Sicil: blank });
-  assert.equal(byHand.name, "Ali Işık");
+  const byHand = await post(D, hoca, "slipAuto", { id: 4, Sicil: blank });
+  assert.equal(byHand.name, "Asya Ateş");
 
   // Usulsüzlük kaydı onayı durdurur, öğrenci görmez.
   const pupil = (await post(D, "", "visit", { role: "student" })).cookie;
@@ -154,9 +164,6 @@ try {
   );
 
   // Süren stajda öğrenci bildirgeyi görmediğini bildirir, komisyon haber alır.
-  const db = new Database(join(dir, "demo.sqlite"), { timeout: 8000 });
-  db.pragma("cipher='sqlcipher'");
-  db.pragma("key='" + readFileSync(join(dir, "demo.sqlite.key"), "utf8") + "'");
   db.prepare("UPDATE apps SET end='2099-01-01' WHERE id=1").run();
   db.close();
   await post(D, pupil, "uninsured", { id: 1 });

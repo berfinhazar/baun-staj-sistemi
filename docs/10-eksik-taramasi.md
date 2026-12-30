@@ -53,6 +53,17 @@ Uygulama; toplantı transkripti, staj yönergesi ve güvenlik açısından yenid
 | Hocanın inceleme girişi dağınıktı | Tek tıkla komisyon başkanı girişi, 15 örnek kayıt ve kısa yol |
 | E-posta yalnız sunucu dosyasından ayarlanıyordu | Ayarlar → E-posta gönderimi. Deneme iletisi gitmeden kaydedilmez |
 
+Hocanın ilettiği bölüm staj sistemiyle karşılaştırma, 30 Aralık 2026:
+
+| Bulgu | Düzeltme |
+|---|---|
+| Asistan 8 resmî sorunun çoğuna komisyona iletmeden yanıt veremiyordu | Soru-cevaplar ve kurallar kaynağıyla eklendi |
+| Sicil fişi defterden önce teslim alınabiliyordu | Önce defter gerekir |
+| 28 Ekim yarım gün hesaplanıyordu | Yarım günler tam iş günü |
+| Kamu kurumundaki ücretli stajda da EK-2 zorunluydu | İşaretlenirse istenmez |
+| Pazartesi dışındaki başlangıçta gerekçe alınmıyordu | Formda gerekçe alanı |
+| Öğrenci başvurusunu geri çekemiyordu | İnceleme başlayana kadar geri çeker |
+
 ## Kalanlar
 
 | Eksik | Kaynak |

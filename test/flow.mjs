@@ -103,6 +103,27 @@ try {
   });
   const r = (await state(s)).rows[0];
   assert.equal(r.status, "review");
+  // Kamu kurumunda EK-2 istenmez, pazartesi dışındaki başlangıcın gerekçesi yazılır.
+  await post(other, "apply", {
+    ...data,
+    company: "Kamu",
+    start: "2026-08-04",
+    end: "2026-08-31",
+    why: "Pazartesi iş yeri kapalı",
+    paid: "on",
+    noEk2: "on",
+  });
+  const mine = async () =>
+    (await state(other)).rows.find((x) => x.company === "Kamu");
+  const pub = await mine();
+  assert.match(pub.history, /Pazartesi iş yeri kapalı/);
+  assert.match(pub.history, /EK-2 yüklenmedi/);
+  // Komisyon belgesini açmadan başvuru geri çekilir, sonra çekilemez.
+  await post(s, "withdraw", { id: pub.id }, false);
+  await post(other, "withdraw", { id: pub.id });
+  assert.equal(await mine(), undefined);
+  assert.equal((await get(admin, "?file=" + r.file)).status, 200);
+  await post(s, "withdraw", { id: r.id }, false);
   const id = r.id;
   const votes = Object.fromEntries(
     JSON.parse(r.report).checks.map((c) => ["v" + c.id, "OK"]),

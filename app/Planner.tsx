@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { iso, work, windows, calendar } from "../lib/rules";
+import { iso, uploadBy, work, windows, calendar } from "../lib/rules";
 const fmt = (s: string) =>
   new Date(s).toLocaleDateString("tr-TR", {
     day: "numeric",
@@ -48,9 +48,7 @@ export function Planner({
   const offset = (date.getUTCDay() + 6) % 7;
   const shift = (dir: number) => iso(new Date(Date.UTC(y, m + dir, 1)));
   const end = calendar(start, sat);
-  const deadline = start
-    ? iso(new Date(Date.parse(start) - 20 * 86400000))
-    : "";
+  const deadline = start ? uploadBy(start) : "";
   const range = windows[y];
   const available = (s: string) =>
     range &&

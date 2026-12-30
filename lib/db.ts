@@ -420,7 +420,7 @@ const showcase = async () => {
     ask(
       4,
       "Ek-2 ne zaman gerekir?",
-      "Ücret alacaksanız EK-2 belgesini de doldurun.",
+      "Ücret alacaksanız ve iş yeri devlet katkısı isteyecekse EK-2 belgesini doldurun. Kamu kurumunda gerekmez.",
       "open",
     );
     ask(
