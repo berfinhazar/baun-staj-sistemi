@@ -288,8 +288,14 @@ test("Kesin yanıt yoksa en yakın kaynak verilir, soru yine komisyona gider", a
 
 test("Bölüm staj sistemindeki resmî yanıtlar verilir", () => {
   for (const [q, want] of [
-    ["Fiziksel defteri elden getirmem gerekiyor mu?", /yalnız istenirse/],
-    ["Sicil fişi zarfına kaşe şart mı, imza yeter mi?", /yalnız imza yetmez/],
+    [
+      "Fiziksel defteri elden getirmem gerekiyor mu?",
+      /yalnız komisyon isterse/,
+    ],
+    [
+      "Sicil fişi zarfına kaşe şart mı, imza yeter mi?",
+      /yalnız imza yeterli değildir/,
+    ],
     ["Erasmus stajı zorunlu staj yerine geçer mi?", /^Evet/],
     ["Camscanner logosu sorun olur mu?", /sorun olmaz/],
     ["Belgeleri fotoğraf çeksem olur mu?", /fark etmez/],

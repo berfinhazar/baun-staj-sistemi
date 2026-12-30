@@ -835,14 +835,7 @@ export default function Page() {
                 value={search}
                 onChange={(e) => find(e.target.value)}
               />
-              {!search && (
-                <h3>
-                  Bölümün yanıtladığı 8 soru{" "}
-                  <a target="_blank" href="https://staj.civa.gen.tr/bilgi">
-                    Kaynak ↗
-                  </a>
-                </h3>
-              )}
+              {!search && <h3>Bölümün yanıtladığı 8 soru</h3>}
               <div className="faqList">
                 {(search ? [...official, ...faq] : official)
                   .filter(([q, a]) =>

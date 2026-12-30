@@ -214,8 +214,13 @@ const civa = "Bölüm staj sistemi, soru-cevap";
 const rules = "Bölüm staj sistemi, kurallar";
 const facts: [RegExp, string, string][] = [
   [
+    /(?:zarf|sicil).*ogrenci isleri|ogrenci isleri.*(?:zarf|sicil)|zarf\w* kim (?:kapat|muhur|kase)/,
+    official[6][1],
+    civa,
+  ],
+  [
     /(?:zarf|sicil).*(?:kase|muhur|damga|imza|ogrenci isleri|kim kapat)|(?:kase|muhur|imza).*(?:zarf|sicil)/,
-    "Zarfın kapandığı yere kaşe veya mühür vurulmalıdır, yalnız imza yetmez. Zarfı öğrenci işleri değil, iş yeri kaşeler ya da mühürler.",
+    official[1][1],
     civa,
   ],
   [
@@ -224,18 +229,19 @@ const facts: [RegExp, string, string][] = [
     civa,
   ],
   [
-    /defter.*(?:fiziksel|elden|kagit|cikti|basili|aslini|orijinal|getir)|(?:fiziksel|basili|kagit) defter/,
-    "Defteri eksiksiz ve okunaklı tarayıp tek PDF olarak yüklemeniz yeterlidir. Fiziksel defteri yalnız istenirse verirsiniz.",
+    /defter.*(?:fiziksel|elden|kagit|cikti|basili|aslini|orijinal|getir)|(?:fiziksel|basili|kagit) defter|defter.*(?:nasil|zorun).*(?:teslim|yukle|ver)|defter.*teslim.*(?:nasil|zorun)/,
+    official[0][1],
     civa,
   ],
   [
     /camscanner|filigran|(?:tara|uygulama)\w*.*logo|logo.*(?:tara|uygulama|belge|sorun)/,
-    "Tarama uygulamasının logosu, belgenin okunmasını engellemiyorsa sorun olmaz.",
+    official[3][1],
     civa,
   ],
   [
     /(?:foto|telefon\w* (?:cek|tara)|kamera).*(?:belge|evrak|form|defter|yukle|olur|tara)|(?:belge|evrak|form|defter)\w* .*(?:foto|telefonla)/,
-    "Tarayıcı veya telefon kamerası fark etmez, önemli olan belgenin okunaklı olmasıdır. Formu PDF ya da JPG, defteri tek PDF olarak yükleyin. Formda imza ve kaşe kâğıda ıslak atılmış olmalıdır.",
+    official[4][1] +
+      " Formu PDF ya da JPG, defteri tek PDF olarak yükleyin. Formda imza ve kaşe kâğıda ıslak atılmış olmalıdır.",
     civa,
   ],
   [
@@ -335,7 +341,7 @@ const facts: [RegExp, string, string][] = [
   ],
   [
     /erasmus/,
-    "Evet, Erasmus stajı zorunlu stajdan sayılır. Gitmeden önce staj komisyonuna bilgi verip onay alın. Defteri ve sicil fişini diğer stajlardaki gibi teslim edersiniz. Fakülte yurt dışı stajında sigorta yaptırmaz.",
+    official[2][1] + " Fakülte yurt dışı stajında sigorta yaptırmaz.",
     civa + ", Yönerge md. 5/b",
   ],
   [
@@ -350,7 +356,8 @@ const facts: [RegExp, string, string][] = [
   ],
   [
     /mezun|okul uza|dersim kalmadi|(?:sadece|yalniz\w*|bir tek) staj\w* (?:kal|var)/,
-    "Bütün derslerini geçmiş, yalnız stajı kalmış öğrenci yıl boyunca istediği zaman staj yapabilir, ders seçmesi gerekmez. Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
+    official[5][1] +
+      " Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
     "Staj el kitabı, " + civa,
   ],
   [

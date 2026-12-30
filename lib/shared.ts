@@ -208,35 +208,35 @@ export const forwarded =
 export const official = [
   [
     "Staj defterini teslim etmek zorunda mıyım, nasıl teslim ederim?",
-    "Evet. Defteri eksiksiz ve okunaklı tarayıp tek PDF olarak yükleyin. Fiziksel defter yalnız istenirse verilir. Yaz stajında son gün, güz yarıyılının 30. günüdür. Defter teslim edilmeden sicil fişi kabul edilmez.",
+    "Evet, staj defterini teslim etmek zorunludur. Doldurduğunuz defterin bütün sayfalarını eksiksiz ve okunaklı biçimde tarayın, tek bir PDF dosyası yapıp sisteme yükleyin. Defterin kâğıt halini yalnız komisyon isterse getirirsiniz. Yaz stajında teslim süresi, güz yarıyılı başladıktan sonraki 30 gündür. Dönem içi stajda süre, staj bittikten sonraki 30 gündür. Defterinizi teslim etmeden sicil fişiniz kabul edilmez, bu yüzden önce defteri yükleyin.",
   ],
   [
     "Sicil fişi zarfında kaşe veya mühür şart mı, imza yeter mi?",
-    "Zarfın kapandığı yere kaşe veya mühür vurulmalıdır. Yalnız imza yetmez.",
+    "Kaşe veya mühür şarttır, yalnız imza yeterli değildir. İş yeri sicil fişini zarfa koyup kapattıktan sonra zarfın kapandığı yerin üzerine kaşe ya da mühür basar. Bunun nedeni, zarfın size verildikten sonra açılmadığını göstermektir. Zarfı iş yerinden alırken kapağında kaşe veya mühür olduğunu kontrol edin.",
   ],
   [
     "Erasmus stajı zorunlu staj yerine geçer mi?",
-    "Evet. Gitmeden önce staj komisyonuna bilgi verip onay alın. Defteri ve sicil fişini diğer stajlardaki gibi teslim edin.",
+    "Evet, Erasmus kapsamında yaptığınız staj zorunlu stajınızdan sayılabilir. Bunun için staja gitmeden önce Erasmus stajınızın bilgilerini Staj Komisyonuna bildirip onay almanız gerekir. Onaydan sonraki işlemler diğer stajlarla aynıdır. Staj defterinizi siz doldurursunuz, sicil fişini iş yeri doldurur. İkisini de aynı şekilde teslim edersiniz.",
   ],
   [
     "Belgede tarama uygulamasının logosu olması sorun mu?",
-    "Hayır. Logo belgenin okunmasını engellemiyorsa sorun olmaz.",
+    "Hayır, telefonla tarama yapan uygulamaların sayfaya eklediği logo, belgenin okunmasını engellemiyorsa sorun olmaz. Logo bir yazının, imzanın veya kaşenin üzerine geliyorsa sayfayı yeniden tarayın.",
   ],
   [
     "Belgeleri tarayıcıyla mı taramalıyım, fotoğraf çeksem olur mu?",
-    "İkisi de olur. Önemli olan belgenin okunaklı olmasıdır.",
+    "İkisi de olur, tarayıcı kullanmanız ya da telefonla fotoğraf çekmeniz fark etmez. Önemli olan belgenin okunaklı yüklenmesidir. Göndermeden önce dosyayı açıp yazıların, imzaların ve kaşelerin net göründüğünü kontrol edin.",
   ],
   [
     "Yalnız stajım kaldı, ne zaman staj yapabilirim?",
-    "Yıl boyunca istediğiniz zaman yapabilirsiniz. Bunun için ders kaydı gerekmez.",
+    "Mezuniyet için gereken diğer şartları tamamladıysanız ve yalnız stajınız kaldıysa yıl boyunca istediğiniz zaman staj yapabilirsiniz. Yaz dönemini beklemeniz gerekmez. Staj yapmak için ders seçimi yapmanız da gerekmez.",
   ],
   [
-    "Sicil fişi zarfını kim mühürler?",
-    "İş yeri kaşeler ya da mühürler. Öğrenci işleri mühürlemez.",
+    "Sicil fişi zarfını öğrenci işleri mi mühürler?",
+    "Hayır, zarfı öğrenci işleri mühürlemez. Sicil fişini iş yeri doldurur, zarfı da iş yeri kapatıp kaşeler veya mühürler. Siz kapalı zarfı açmadan komisyona teslim edersiniz.",
   ],
   [
-    "Dönem içinde haftada iki gün staj yapabilir miyim?",
-    "Hayır. Dönem içinde staj haftada en az üç gün olmalıdır.",
+    "Haftada iki günüm boş, dönem içinde staj yapabilir miyim?",
+    "Hayır, haftada iki gün dönem içi staj için yeterli değildir. Dönem içinde yapılan staj haftada en az üç gün olmalıdır. Haftada en az üç gününüz staja uygun değilse stajınızı yaz döneminde yapabilirsiniz.",
   ],
 ];
 export const faq = [
