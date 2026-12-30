@@ -229,7 +229,12 @@ const facts: [RegExp, string, string][] = [
     civa,
   ],
   [
-    /defter.*(?:fiziksel|elden|kagit|cikti|basili|aslini|orijinal|getir)|(?:fiziksel|basili|kagit) defter|defter.*(?:nasil|zorun).*(?:teslim|yukle|ver)|defter.*teslim.*(?:nasil|zorun)/,
+    /defter.*(?:fiziksel|elden|kagit|cikti|basili|aslini|orijinal|getir)|(?:fiziksel|basili|kagit) defter/,
+    "Hayır, defteri elden getirmeniz gerekmez. Bütün sayfalarını eksiksiz ve okunaklı biçimde tarayıp tek PDF olarak sisteme yüklemeniz yeterlidir. Defterin kâğıt halini yalnız komisyon isterse getirirsiniz, bu yüzden atmayın.",
+    civa,
+  ],
+  [
+    /defter.*(?:nasil|zorun).*(?:teslim|yukle|ver)|defter.*teslim.*(?:nasil|zorun)/,
     official[0][1],
     civa,
   ],

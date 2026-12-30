@@ -321,7 +321,6 @@ test("Asistan bölümün 8 sorusunu ve benzerlerini aynı bilgiyle yanıtlar", a
   // Öğrenci aynı şeyi başka sözcüklerle sorar.
   const alike: [string, number][] = [
     ["staj defterini nasıl teslim edeceğim", 0],
-    ["defteri çıktı alıp elden vermem lazım mı", 0],
     ["defter teslimi zorunlu mu", 0],
     ["zarfa sadece imza atılsa olur mu", 1],
     ["sicil fişi zarfına kaşe basmadılar sorun olur mu", 1],
@@ -344,4 +343,8 @@ test("Asistan bölümün 8 sorusunu ve benzerlerini aynı bilgiyle yanıtlar", a
     if (!got.startsWith(official[i][1])) wrong.push([q, got.slice(0, 90)]);
   }
   assert.deepEqual(wrong, []);
+  assert.match(
+    (await chatReply("defteri çıktı alıp elden vermem lazım mı", 0, "")).answer,
+    /^Hayır, defteri elden/,
+  );
 });
