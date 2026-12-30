@@ -8,7 +8,7 @@ const { chatReply, review, grounded } = await import("../lib/chat");
 const { catalog, documentParts } = await import("../lib/catalog");
 const { factAnswer } = await import("../lib/assistant");
 const { work, uploadBy } = await import("../lib/rules");
-const { faq } = await import("../lib/shared");
+const { faq, official } = await import("../lib/shared");
 await ready;
 test("Öğrenci sohbetinde bağlam, komisyon onayı ve düzeltme", async () => {
   const a = await chatReply("Ücretli staj için hangi belgeler gerekli?", 2, "");
@@ -306,4 +306,10 @@ test("Bölüm staj sistemindeki resmî yanıtlar verilir", () => {
   assert.equal(work("2026-10-28", false), 1);
   assert.equal(uploadBy("2027-08-16"), "2027-07-16");
   assert.equal(uploadBy("2027-07-05"), "2027-06-15");
+});
+
+test("Listelenen 8 resmî sorunun her birini asistan aynı yanıtla karşılar", async () => {
+  assert.equal(official.length, 8);
+  for (const [q, a] of official)
+    assert.ok((await chatReply(q, 0, "")).answer.startsWith(a), q);
 });

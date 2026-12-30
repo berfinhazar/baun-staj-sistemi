@@ -10,7 +10,7 @@ import {
   work,
 } from "./rules";
 import { plain } from "./form";
-import { guidance, stages, type Stage } from "./shared";
+import { guidance, official, stages, type Stage } from "./shared";
 const clean = (s: string) =>
   plain(s)
     .replace(/[^a-z0-9 ]/g, " ")
@@ -369,6 +369,10 @@ const facts: [RegExp, string, string][] = [
     "Staj yönergesi md. 7",
   ],
 ];
+export function officialAnswer(text: string) {
+  const same = official.find(([q]) => clean(q) === clean(text));
+  return same ? same[1] + " · " + civa : "";
+}
 export function factAnswer(text: string) {
   const key = clean(text);
   const hit = facts.find(([re]) => re.test(key));

@@ -204,6 +204,41 @@ export const nearly = (answer: string) =>
   "\n\nBu bilgi durumunuza tam uymayabilir.";
 export const forwarded =
   " Sorunuzu komisyona da ilettim, yanıt gelince bildirim alacaksınız.";
+// Bölüm staj sistemindeki soru-cevaplar (staj.civa.gen.tr/bilgi, 30.12.2026).
+export const official = [
+  [
+    "Staj defterini teslim etmek zorunda mıyım, nasıl teslim ederim?",
+    "Evet. Defteri eksiksiz ve okunaklı tarayıp tek PDF olarak yükleyin. Fiziksel defter yalnız istenirse verilir. Yaz stajında son gün, güz yarıyılının 30. günüdür. Defter teslim edilmeden sicil fişi kabul edilmez.",
+  ],
+  [
+    "Sicil fişi zarfında kaşe veya mühür şart mı, imza yeter mi?",
+    "Zarfın kapandığı yere kaşe veya mühür vurulmalıdır. Yalnız imza yetmez.",
+  ],
+  [
+    "Erasmus stajı zorunlu staj yerine geçer mi?",
+    "Evet. Gitmeden önce staj komisyonuna bilgi verip onay alın. Defteri ve sicil fişini diğer stajlardaki gibi teslim edin.",
+  ],
+  [
+    "Belgede tarama uygulamasının logosu olması sorun mu?",
+    "Hayır. Logo belgenin okunmasını engellemiyorsa sorun olmaz.",
+  ],
+  [
+    "Belgeleri tarayıcıyla mı taramalıyım, fotoğraf çeksem olur mu?",
+    "İkisi de olur. Önemli olan belgenin okunaklı olmasıdır.",
+  ],
+  [
+    "Yalnız stajım kaldı, ne zaman staj yapabilirim?",
+    "Yıl boyunca istediğiniz zaman yapabilirsiniz. Bunun için ders kaydı gerekmez.",
+  ],
+  [
+    "Sicil fişi zarfını kim mühürler?",
+    "İş yeri kaşeler ya da mühürler. Öğrenci işleri mühürlemez.",
+  ],
+  [
+    "Dönem içinde haftada iki gün staj yapabilir miyim?",
+    "Hayır. Dönem içinde staj haftada en az üç gün olmalıdır.",
+  ],
+];
 export const faq = [
   [
     "Ücretli staj için hangi belgeler gerekli?",
