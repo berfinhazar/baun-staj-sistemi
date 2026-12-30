@@ -9,13 +9,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  forwarded,
-  nearly,
-  official,
-  type Question,
-  type View,
-} from "../lib/shared";
+import { forwarded, nearly, type Question, type View } from "../lib/shared";
 import { similar } from "../lib/similar";
 import { documentURL, documentParts } from "../lib/catalog";
 export function Documents({ text }: { text: string }) {
@@ -475,21 +469,6 @@ export function Conversation({
                     </button>
                   ))}
                 </div>
-                <details className="officialList">
-                  <summary>Bölümün yanıtladığı 8 soru</summary>
-                  <div className="starter">
-                    {official.map(([q]) => (
-                      <button
-                        className="light"
-                        disabled={loading}
-                        key={q}
-                        onClick={() => ask(q)}
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                </details>
               </>
             )}
             {chair && !messages.length && <p>Bu seçim için mesaj yok.</p>}

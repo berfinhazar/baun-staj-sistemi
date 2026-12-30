@@ -117,9 +117,6 @@ i {
   column-gap: 44px;
   margin-top: 14px;
 }
-.faq h3 {
-  margin: 28px 0 0;
-}
 .faqList details {
   break-inside: avoid;
   margin: 0;

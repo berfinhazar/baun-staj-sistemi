@@ -314,8 +314,34 @@ test("Bölüm staj sistemindeki resmî yanıtlar verilir", () => {
   assert.equal(uploadBy("2027-07-05"), "2027-06-15");
 });
 
-test("Listelenen 8 resmî sorunun her birini asistan aynı yanıtla karşılar", async () => {
+test("Asistan bölümün 8 sorusunu ve benzerlerini aynı bilgiyle yanıtlar", async () => {
   assert.equal(official.length, 8);
   for (const [q, a] of official)
     assert.ok((await chatReply(q, 0, "")).answer.startsWith(a), q);
+  // Öğrenci aynı şeyi başka sözcüklerle sorar.
+  const alike: [string, number][] = [
+    ["staj defterini nasıl teslim edeceğim", 0],
+    ["defteri çıktı alıp elden vermem lazım mı", 0],
+    ["defter teslimi zorunlu mu", 0],
+    ["zarfa sadece imza atılsa olur mu", 1],
+    ["sicil fişi zarfına kaşe basmadılar sorun olur mu", 1],
+    ["erasmusla gittiğim staj sayılıyor mu", 2],
+    ["yurt dışında erasmus stajı yapsam zorunlu staja sayılır mı", 2],
+    ["camscanner yazısı çıkıyor belgede sorun olur mu", 3],
+    ["tarama programının filigranı var kabul edilir mi", 3],
+    ["telefonla fotoğraf çekip belgeyi yüklesem olur mu", 4],
+    ["belgeleri tarayıcıdan mı geçirmem lazım", 4],
+    ["sadece stajım kaldı mezun olmak için ne zaman yapabilirim", 5],
+    ["bütün derslerimi verdim tek stajım kaldı", 5],
+    ["zarfı öğrenci işlerine mi mühürleteceğim", 6],
+    ["zarfı kim mühürlüyor", 6],
+    ["haftanın iki günü boşum dönem içi staj olur mu", 7],
+    ["haftada 2 gün staja gitsem kabul edilir mi", 7],
+  ];
+  const wrong = [];
+  for (const [q, i] of alike) {
+    const got = (await chatReply(q, 0, "")).answer;
+    if (!got.startsWith(official[i][1])) wrong.push([q, got.slice(0, 90)]);
+  }
+  assert.deepEqual(wrong, []);
 });

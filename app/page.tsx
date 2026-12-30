@@ -3,7 +3,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   templates,
   faq,
-  official,
   stages,
   guidance,
   type View,
@@ -835,9 +834,8 @@ export default function Page() {
                 value={search}
                 onChange={(e) => find(e.target.value)}
               />
-              {!search && <h3>Bölümün yanıtladığı 8 soru</h3>}
               <div className="faqList">
-                {(search ? [...official, ...faq] : official)
+                {faq
                   .filter(([q, a]) =>
                     (q + " " + a)
                       .toLocaleLowerCase("tr")
@@ -854,23 +852,6 @@ export default function Page() {
                     </details>
                   ))}
               </div>
-              {!search && (
-                <>
-                  <h3>Sistemin kullanımı</h3>
-                  <div className="faqList">
-                    {faq.map(([q, a]) => (
-                      <details key={q}>
-                        <summary>
-                          <Documents text={q} />
-                        </summary>
-                        <p>
-                          <Documents text={a} />
-                        </p>
-                      </details>
-                    ))}
-                  </div>
-                </>
-              )}
             </article>
             <details className="privacy">
               <summary>Veri işleme ve gizlilik</summary>

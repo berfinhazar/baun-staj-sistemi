@@ -239,7 +239,7 @@ const facts: [RegExp, string, string][] = [
     civa,
   ],
   [
-    /(?:foto|telefon\w* (?:cek|tara)|kamera).*(?:belge|evrak|form|defter|yukle|olur|tara)|(?:belge|evrak|form|defter)\w* .*(?:foto|telefonla)/,
+    /(?:foto|telefon\w* (?:cek|tara)|kamera).*(?:belge|evrak|form|defter|yukle|olur|tara)|(?:belge|evrak|form|defter)\w* .*(?:foto|telefonla|tarayici)|tarayici\w* .*(?:sart|zorun|gerek|lazim|foto)/,
     official[4][1] +
       " Formu PDF ya da JPG, defteri tek PDF olarak yükleyin. Formda imza ve kaşe kâğıda ıslak atılmış olmalıdır.",
     civa,
@@ -355,9 +355,15 @@ const facts: [RegExp, string, string][] = [
     "Staj el kitabı",
   ],
   [
-    /mezun|okul uza|dersim kalmadi|(?:sadece|yalniz\w*|bir tek) staj\w* (?:kal|var)/,
+    /mezun|okul uza|dersim kalmadi|(?:sadece|yalniz\w*|tek) staj\w* (?:kal|var)/,
     official[5][1] +
       " Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
+    "Staj el kitabı, " + civa,
+  ],
+  [
+    /hafta(?:da|nin) (?:2|iki) (?:bos )?gun/,
+    official[7][1] +
+      " Staj günlerinde devam zorunlu dersiniz olmamalıdır. Bu stajda EK-1A kullanılır, bu sistem yalnız yaz stajını alır.",
     "Staj el kitabı, " + civa,
   ],
   [

@@ -204,7 +204,7 @@ export const nearly = (answer: string) =>
   "\n\nBu bilgi durumunuza tam uymayabilir.";
 export const forwarded =
   " Sorunuzu komisyona da ilettim, yanıt gelince bildirim alacaksınız.";
-// Bölüm staj sistemindeki soru-cevaplar (staj.civa.gen.tr/bilgi, 30.12.2026).
+// Asistanın kaynağı: bölüm staj sistemindeki soru-cevaplar (30.12.2026). Sayfada listelenmez.
 export const official = [
   [
     "Staj defterini teslim etmek zorunda mıyım, nasıl teslim ederim?",
