@@ -183,6 +183,13 @@ export default function Page() {
     flash("");
     data.set("action", action);
     data.set("id", String(id));
+    if (["approve", "reject", "accept", "return"].includes(action)) {
+      const row = v?.rows.find((r) => r.id === id);
+      const ids = row
+        ? (JSON.parse(row.files) as { id: number }[]).map((f) => f.id)
+        : [];
+      if (ids.length) data.set("seen", String(Math.max(...ids)));
+    }
     try {
       if (action === "apply" && data.get("demo")) {
         for (const [k, i] of [

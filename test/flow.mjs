@@ -141,7 +141,12 @@ try {
     24,
   );
   await post(member, "approve", { id }, false);
-  await post(admin, "approve", { id });
+  // Başkan eski belgeye bakarken yeni belge geldiyse onay geçmez.
+  const ids = JSON.parse(
+    (await state(admin)).rows.find((x) => x.id === id).files,
+  ).map((f) => f.id);
+  await post(admin, "approve", { id, seen: Math.min(...ids) }, false);
+  await post(admin, "approve", { id, seen: Math.max(...ids) });
   const selected = [id, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const xml = strFromU8(
     unzipSync(
