@@ -343,6 +343,11 @@ export function Record({
                         </div>
                       )}
                     </>
+                  ) : s === "active" ? (
+                    <p>
+                      Öğrenci defterini yükleyince teslim alınır. Defter teslim
+                      edilmeden sicil fişi kabul edilmez.
+                    </p>
                   ) : (
                     button("receive", "Mühürlü zarfı teslim aldım")
                   )}

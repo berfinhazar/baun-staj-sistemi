@@ -27,7 +27,8 @@ export function work(s: string, sat: boolean) {
     (range && md >= range[0] && md <= range[1])
   )
     return 0;
-  return md === "10-28" ? 0.5 : 1;
+  // Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır (bölüm staj sistemi).
+  return 1;
 }
 export function calendar(start: string, sat = false, n = 20) {
   if (
@@ -412,12 +413,21 @@ export const summerSchool: Record<number, [string, string]> = {
   2026: ["2026-07-27", "2026-09-02"],
   2027: ["2027-07-19", "2027-08-25"],
 };
+// Yaz stajı başvurusunun açıldığı ve kapandığı gün. Son günü komisyon belirler.
+export const applying: Record<number, [string, string]> = {
+  2027: ["2027-06-01", "2027-07-16"],
+};
+export function uploadBy(start: string) {
+  const last = iso(new Date(Date.parse(start) - 20 * 86400000));
+  const close = applying[+start.slice(0, 4)]?.[1];
+  return close && close < last ? close : last;
+}
 export function advice(start: string, end: string) {
   const notes: string[] = [];
   if (!start) return notes;
   if (new Date(start).getUTCDay() !== 1)
     notes.push(
-      "El kitabına göre staj, özel bir durum yoksa pazartesi günü başlamalı.",
+      "Staj pazartesi günü başlamalı. Başka bir gün seçildiyse gerekçesi yazılmalı.",
     );
   const school = summerSchool[+start.slice(0, 4)];
   if (school && end && start <= school[1] && end >= school[0])
@@ -540,7 +550,7 @@ export function concerns(
     );
   if (r.start <= r.end && count(false) !== 20 && count(true) === 20)
     notes.push(
-      "Süre cumartesilerle doluyor. Cumartesi çalışması komisyon onayına tabidir (yönerge md. 5).",
+      "Süre cumartesilerle doluyor. Ek onay gerekmez, iş yerinin cumartesi çalıştığı sicil fişinde de yazmalı.",
     );
   if (others.some((o) => o.start <= r.end && o.end >= r.start))
     notes.push("Öğrencinin bu tarihlerle çakışan başka bir staj kaydı var.");

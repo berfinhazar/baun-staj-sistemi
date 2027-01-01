@@ -106,6 +106,7 @@ export default function Page() {
         .replace(/[- ]/g, "")
         .includes(docSearch.toLocaleLowerCase("tr").replace(/[- ]/g, "")),
   );
+  const [free, setFree] = useState(false);
   const [paid, pay] = useState(false),
     [edit, change] = useState<RecordRow>(),
     [filter, select] = useState(""),
@@ -182,6 +183,13 @@ export default function Page() {
     flash("");
     data.set("action", action);
     data.set("id", String(id));
+    if (["approve", "reject", "accept", "return"].includes(action)) {
+      const row = v?.rows.find((r) => r.id === id);
+      const ids = row
+        ? (JSON.parse(row.files) as { id: number }[]).map((f) => f.id)
+        : [];
+      if (ids.length) data.set("seen", String(Math.max(...ids)));
+    }
     try {
       if (action === "apply" && data.get("demo")) {
         for (const [k, i] of [
@@ -399,6 +407,21 @@ export default function Page() {
               <button className="light" onClick={() => send("appeal", r.id)}>
                 İtiraz et, belgem doğru
               </button>
+            )}
+            {["error", "revise", "review"].includes(s) && (
+              <details className="withdraw">
+                <summary>Başvuruyu geri çek</summary>
+                <p>
+                  Başvurun ve belgelerin silinir. Komisyon incelemeye başladıysa
+                  geri çekilemez.
+                </p>
+                <button
+                  className="danger"
+                  onClick={() => send("withdraw", r.id)}
+                >
+                  Geri çek ve sil
+                </button>
+              </details>
             )}
             {signed && (
               <a
@@ -799,8 +822,8 @@ export default function Page() {
                 ))}
                 <p>
                   Pazar günleri, 15 Temmuz, 30 Ağustos ve Kurban Bayramı günleri
-                  hesaptan düşülür. Cumartesi çalışması için formdaki seçimi ve
-                  komisyon onayını dikkate alın.
+                  hesaptan düşülür. Cumartesi, iş yeri çalışıyorsa ve formda
+                  seçildiyse sayılır.
                 </p>
                 <a
                   target="_blank"
@@ -839,7 +862,7 @@ export default function Page() {
             </article>
             <details className="privacy">
               <summary>Veri işleme ve gizlilik</summary>
-              <Notice demo={v.demo} cloud={!!v.chatModel} />
+              <Notice demo={v.demo} live={v.live} cloud={!!v.chatModel} />
             </details>
           </>
         )}
@@ -1182,6 +1205,18 @@ export default function Page() {
                 />{" "}
                 Ücretli staj
               </label>
+              {paid && (
+                <label>
+                  <input
+                    name="noEk2"
+                    type="checkbox"
+                    checked={free}
+                    onChange={(e) => setFree(e.target.checked)}
+                  />{" "}
+                  İş yeri kamu kurumu ya da devlet katkısı istemiyor, EK-2
+                  gerekmiyor
+                </label>
+              )}
               <label>
                 <input
                   name="abroad"
@@ -1190,7 +1225,7 @@ export default function Page() {
                 />{" "}
                 Yurt dışında yapacağım
               </label>
-              <h3>Gerekli belgeler · {paid ? 3 : 2}</h3>
+              <h3>Gerekli belgeler · {paid && !free ? 3 : 2}</h3>
               {v.demo && (
                 <label>
                   <input
@@ -1237,7 +1272,7 @@ export default function Page() {
                   <p>
                     <Documents
                       text={
-                        paid
+                        paid && !free
                           ? "EK-1, EK-3 Excel tablosu ve EK-2"
                           : "EK-1 ve EK-3 Excel tablosu"
                       }
@@ -1272,15 +1307,15 @@ export default function Page() {
                   </details>
                 </>
               )}
-              {paid && upload("Ek-2")}
+              {paid && !free && upload("Ek-2")}
               <p>
-                {v.demo && "Yalnızca kurgu belge yükleyin. "}
+                {(v.demo || v.live) && "Yalnızca kurgu belge yükleyin. "}
                 Belgeler bu sunucuda şifreli saklanır, yalnız komisyon görür.
                 Dosya başına en çok 5 MB.
               </p>
               <details>
                 <summary>Aydınlatma metni</summary>
-                <Notice demo={v.demo} cloud={!!v.chatModel} />
+                <Notice demo={v.demo} live={v.live} cloud={!!v.chatModel} />
               </details>
               <label>
                 <input name="read" required type="checkbox" /> Aydınlatma

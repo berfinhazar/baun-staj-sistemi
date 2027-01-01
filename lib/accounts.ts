@@ -1,6 +1,7 @@
 import {
   randomBytes,
   randomInt,
+  createHash,
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
@@ -216,3 +217,7 @@ export function firstChair(code: string, a: Account) {
   run("DELETE FROM setup");
   return { id };
 }
+
+// Oturum ve bağlantı anahtarının kendisi değil özeti saklanır.
+export const sealed = (token = "") =>
+  createHash("sha256").update(token).digest("hex");

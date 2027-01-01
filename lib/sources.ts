@@ -59,21 +59,21 @@ export const sources: Source[] = [
   ],
   [
     "Pazartesi başlama ve tatil günleri",
-    "Olağanüstü bir durum yoksa staj pazartesi başlar. Pazar günleri ve resmî tatiller staj süresinden sayılmaz. Cumartesi, iş yeri çalışıyorsa ve formda seçildiyse sayılır.",
+    "Staj pazartesi başlar, başka gün için gerekçe yazılır. Pazar günleri ve resmî tatiller staj süresinden sayılmaz. Cumartesi, iş yeri çalışıyorsa ve formda seçildiyse sayılır, ek onay gerekmez.",
     "sali carsamba persembe cuma haftanin ortasinda bayram resmi tatil arife pazar hafta sonu gunu baslamak",
     "Staj el kitabı, Yönerge md. 5/a, EK-1 md. 13",
   ],
   [
     "Stajın arasına resmî tatil gelmesi",
-    "Tatil günü iş günü sayılmaz, ayrıca fazladan staj yapmanız gerekmez. Toplam yine 20 iş günüdür. Hafta içine gelen her tatil günü için bitiş tarihi bir iş günü ileri kayar. 15 Temmuz, 30 Ağustos, 29 Ekim ve dinî bayramlar tatildir, 28 Ekim yarım gün sayılır. Bitiş tarihini staj planlayıcıdan hesaplayabilirsiniz.",
+    "Tatil günü iş günü sayılmaz, ayrıca fazladan staj yapmanız gerekmez. Toplam yine 20 iş günüdür. Hafta içine gelen her tatil günü için bitiş tarihi bir iş günü ileri kayar. 15 Temmuz, 30 Ağustos, 29 Ekim ve dinî bayramlar tatildir. Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır. Bitiş tarihini staj planlayıcıdan hesaplayabilirsiniz.",
     "15 temmuz 30 agustos 29 ekim 28 ekim bayram kurban ramazan tatil arada araya fazladan bir gun daha eklemek uzar telafi",
     "EK-1 md. 26, Yönerge md. 5/a",
   ],
   [
     "Staja gidilmeyen gün, izin ve devamsızlık",
-    "Yönergede izin veya devamsızlık için ayrı bir süre yazmaz. Staj tam 20 iş günü olmalı ve öğrenci iş yerinin yasal ve idari kurallarına uymalıdır. İş yeri, devam durumunu staj sicil fişinde değerlendirir. Gelemeyeceğiniz günü iş yeri sorumlusuna ve komisyona önceden bildirin.",
+    "Rapor aldıysanız aynı gün komisyona bildirin ve raporu mfstaj@balikesir.edu.tr adresine gönderin. Onaylı rapordaki iş günleri sayılmaz, sonradan tamamlanır. Yönergede ayrı bir izin hakkı yazmaz. Staj tam 20 iş günü olmalı ve öğrenci iş yerinin yasal ve idari kurallarına uymalıdır. İş yeri, devam durumunu staj sicil fişinde değerlendirir. Gelemeyeceğiniz günü iş yeri sorumlusuna önceden bildirin.",
     "hasta hastalandim rapor raporlu saglik gelemedim gidemedim gidemezsem gitmezsem izinli izin alabilir devamsizlik gec kalirsam mazeret hastalik eksik gun telafi hava kar",
-    "Staj yönergesi md. 5 ve 7/c",
+    "Bölüm staj sistemi, kurallar, Yönerge md. 5 ve 7/c",
   ],
   [
     "Staj sigortası ve SGK girişi",
@@ -83,9 +83,9 @@ export const sources: Source[] = [
   ],
   [
     "Yurt dışında staj",
-    "Yurt dışı stajı yurt içi stajla aynı hükümlere tabidir. Fakültenin kaza sigortası yurt dışında uygulanmaz ve SGK girişi istenmez. Bölüm onayı yeterlidir.",
+    "Yurt dışı stajı yurt içi stajla aynı hükümlere tabidir. Erasmus stajı da zorunlu stajdan sayılır. Gitmeden önce staj komisyonuna bilgi verip onay alın. Defter ve sicil fişi aynı şekilde teslim edilir. Fakültenin kaza sigortası yurt dışında uygulanmaz ve SGK girişi istenmez.",
     "yurtdisi erasmus almanya avrupa ulke yabanci work travel",
-    "Staj el kitabı, Yönerge md. 5/b",
+    "Bölüm staj sistemi, soru-cevap, Yönerge md. 5/b",
   ],
   [
     "Uzaktan veya çevrim içi staj",
@@ -101,15 +101,15 @@ export const sources: Source[] = [
   ],
   [
     "Staj defterini teslim etme",
-    "Staj bittikten sonra defterin tamamını tek PDF olarak panelinizden yükleyin. Son gün, stajı izleyen yarıyılın 30. günüdür. Geciken defter yönergeye göre kabul edilmez. Mühürlü sicil zarfını ayrıca elden verin.",
+    "Staj bittikten sonra defterin tamamını eksiksiz ve okunaklı tarayıp tek PDF olarak panelinizden yükleyin. Fiziksel defter yalnız istenirse verilir. Son gün, stajı izleyen yarıyılın 30. günüdür. Geciken defter yönergeye göre kabul edilmez. Mühürlü sicil zarfını ayrıca elden verin.",
     "teslim edilir nasil verilir nereye verecegim gec gecikti gecikirse unuttum son gun iki stajin defteri",
-    "Staj yönergesi md. 7/d, Süreç rehberi 6",
+    "Staj yönergesi md. 7/d, Bölüm staj sistemi, soru-cevap",
   ],
   [
     "Staj sicil fişi",
-    "Sicil fişini staj sonunda iş yeri doldurup onaylar. Zarf kapatılır, kaşe ya da mühürle mühürlenir ve komisyona elden verilir. İş yeri postayla da gönderebilir. İş yeri cumartesi çalışıyorsa bu durum fişte belirtilir.",
+    "Sicil fişini staj sonunda iş yeri doldurup onaylar. Zarf kapatılır, kapandığı yere iş yeri kaşe ya da mühür vurur. Yalnız imza yetmez, öğrenci işleri mühürlemez. Zarf komisyona elden verilir, iş yeri postayla da gönderebilir. Defter teslim edilmeden sicil fişi kabul edilmez. İş yeri cumartesi çalışıyorsa bu durum fişte belirtilir.",
     "zarf muhur kapali acik acildi posta kargo kim doldurur firma doldurmadi degerlendirme puan kaybettim",
-    "Staj yönergesi md. 7/c, Staj el kitabı",
+    "Staj yönergesi md. 7/c, Bölüm staj sistemi, soru-cevap",
   ],
   [
     "Staj tanıtım videosu (vlog)",
@@ -131,9 +131,9 @@ export const sources: Source[] = [
   ],
   [
     "Staj yerini veya tarihini değiştirme",
-    "Kaynaklarda onaydan sonra yer veya tarih değiştirmeyi düzenleyen bir madde yok. Onay ve sigorta girişi, formda yazan iş yeri ve tarihler için yapılır. Değişiklikten önce komisyona yazın, onay almadan yeni yerde başlamayın.",
+    "Tarih değişikliğini veya vazgeçmeyi stajdan en az 5 gün önce dilekçeyle fakülteye bildirin (mfstaj@balikesir.edu.tr). Onaydan sonra iş yeri değiştirmeyi düzenleyen ayrı bir madde yok. Onay ve sigorta girişi, formda yazan iş yeri ve tarihler için yapılır. Değişiklikten önce komisyona yazın, onay almadan yeni yerde başlamayın.",
     "degistirmek degistirebilir baska firmaya gecmek birakmak ayrilmak iptal vazgectim ertelemek tarih degisikligi yarida kesmek isten cikarildim iflas kapandi",
-    "Staj yönergesi md. 7/a ve 7/b",
+    "EK-1 öğrencinin onayı, Yönerge md. 7/a ve 7/b",
   ],
   [
     "Stajın denetlenmesi",
@@ -143,7 +143,7 @@ export const sources: Source[] = [
   ],
   [
     "Stajın kabulü, reddi ve tekrarı",
-    "Komisyon stajı kabul veya ret olarak değerlendirir. Bir bölümünü reddedip yalnız o bölümün tekrarını isteyebilir. Bu tekrar için 10 günlük en az süre aranmaz.",
+    "Komisyon stajı kabul veya ret olarak değerlendirir. Eski sistemde kabul edilen Staj I için yeniden başvurulmaz, Staj II başvurusunda belirtilir. Bir bölümünü reddedip yalnız o bölümün tekrarını isteyebilir. Bu tekrar için 10 günlük en az süre aranmaz.",
     "gecersiz sayilir reddedilirse kabul edilmezse kalirsam kaldim tekrar yeniden eksik gun tamamlamak basarisiz",
     "Staj yönergesi md. 7/g",
   ],
@@ -167,7 +167,7 @@ export const sources: Source[] = [
   ],
   [
     "Stajda ücret, yemek, yol ve konaklama",
-    "Yönerge ücret, yemek, yol veya konaklama için bir hak tanımlamaz. Bunlar iş yeriyle aranızda belirlenir. Ücret alacaksanız EK-2 belgesini de ekleyin.",
+    "Yönerge ücret, yemek, yol veya konaklama için bir hak tanımlamaz. Bunlar iş yeriyle aranızda belirlenir. Ücret alacaksanız ve iş yeri devlet katkısı isteyecekse EK-2 belgesini de ekleyin, kamu kurumunda EK-2 gerekmez. Staj bitince EK-2’yi ve ücret dekontunu mfstaj@balikesir.edu.tr adresine gönderin.",
     "para maas asgari odemek zorunda yemek yol servis konaklama saglaniyor kalacak yurt barinma masraf harcirah",
     "Başvuru rehberi, EK-2",
   ],
@@ -179,13 +179,13 @@ export const sources: Source[] = [
   ],
   [
     "Staj komisyonu ve iletişim",
-    "Staj işlemlerini, bir öğretim üyesi başkanlığında en az iki öğretim elemanından oluşan Bölüm Staj Komisyonu yürütür. Sorunuzu buradan yazabilir veya bölümün staj sayfasındaki duyurulara bakabilirsiniz.",
+    "Staj işlemlerini, bir öğretim üyesi başkanlığında en az iki öğretim elemanından oluşan Bölüm Staj Komisyonu yürütür. Kurallar ve başvurular için sorunuzu buradan yazın. Sigorta, tarih değişikliği, rapor ve EK-2 için mfstaj@balikesir.edu.tr adresine yazın. Bölümün telefonu 0266 612 14 00.",
     "kim hoca hocaya ulasmak iletisim komisyon baskani uyeleri telefon eposta mail adres danisman",
-    "Staj yönergesi md. 7/e",
+    "Staj yönergesi md. 7/e, Bölüm staj sistemi, iletişim",
   ],
   [
     "Staj belgelerinde kaşe ve imza",
-    "EK-1 formunu önce öğrenci doldurur, ardından iş yeri kendi bölümünü doldurup kaşeler ve imzalar. Öğrenci ve iş yeri imzası zorunludur, imzalar ıslak olmalıdır.",
+    "EK-1 formunu önce öğrenci doldurur, ardından iş yeri kendi bölümünü doldurup kaşeler ve imzalar. Öğrenci ve iş yeri imzası zorunludur, imzalar ıslak olmalıdır. Belgeyi tarayıcıyla ya da telefonla okunaklı şekilde tarayabilirsiniz. Uygulama logosu okumayı engellemiyorsa sorun olmaz.",
     "eimza elektronik dijital imza islak kasesi yok kase olmazsa yetkili tarayici fotograf cekip telefonla",
     "Staj el kitabı, Evrak, EK-1 md. 19–22",
   ],

@@ -15,6 +15,7 @@ import {
   asksStatus,
   dateAnswer,
   factAnswer,
+  officialAnswer,
   statusAnswer,
   type Status,
 } from "./assistant";
@@ -108,6 +109,8 @@ function local(q: string, prior: string[][], previous: string) {
       digits(question) === digits(q),
   );
   if (near) return near[1] + " · Komisyon";
+  const listed = officialAnswer(q);
+  if (listed) return listed;
   const late = lateApplication(q, previous);
   if (late) return late;
   const calculated = dateAnswer(q, today()) || factAnswer(q);

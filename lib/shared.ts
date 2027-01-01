@@ -28,7 +28,7 @@ export const guidance: Record<Stage, string> = {
   sent: "Başvurun staj bürosuna iletildi. Stajdan önce işe giriş bildirgeni kontrol et.",
   active:
     "Onay belgeni indir. Staj bitiminden sonraki gün defterini tek PDF olarak yükle.",
-  book: "Defterin inceleniyor. Sicil fişini mühürlü zarfta komisyona teslim ettiğinden emin ol.",
+  book: "Defterin inceleniyor. İş yerinin kaşelediği sicil zarfını komisyona elden ver.",
   redo: "Komisyonun belirttiği sayfaları düzeltip defteri yeniden yükle.",
   accepted: "Defterin kabul edildi. Sicil fişinin teslim durumunu kontrol et.",
   finalized:
@@ -204,6 +204,41 @@ export const nearly = (answer: string) =>
   "\n\nBu bilgi durumunuza tam uymayabilir.";
 export const forwarded =
   " Sorunuzu komisyona da ilettim, yanıt gelince bildirim alacaksınız.";
+// Asistanın kaynağı: bölüm staj sistemindeki soru-cevaplar (30.12.2026). Sayfada listelenmez.
+export const official = [
+  [
+    "Staj defterini teslim etmek zorunda mıyım, nasıl teslim ederim?",
+    "Evet, staj defterini teslim etmek zorunludur. Doldurduğunuz defterin bütün sayfalarını eksiksiz ve okunaklı biçimde tarayın, tek bir PDF dosyası yapıp sisteme yükleyin. Defterin kâğıt halini yalnız komisyon isterse getirirsiniz. Yaz stajında teslim süresi, güz yarıyılı başladıktan sonraki 30 gündür. Dönem içi stajda süre, staj bittikten sonraki 30 gündür. Defterinizi teslim etmeden sicil fişiniz kabul edilmez, bu yüzden önce defteri yükleyin.",
+  ],
+  [
+    "Sicil fişi zarfında kaşe veya mühür şart mı, imza yeter mi?",
+    "Kaşe veya mühür şarttır, yalnız imza yeterli değildir. İş yeri sicil fişini zarfa koyup kapattıktan sonra zarfın kapandığı yerin üzerine kaşe ya da mühür basar. Bunun nedeni, zarfın size verildikten sonra açılmadığını göstermektir. Zarfı iş yerinden alırken kapağında kaşe veya mühür olduğunu kontrol edin.",
+  ],
+  [
+    "Erasmus stajı zorunlu staj yerine geçer mi?",
+    "Evet, Erasmus kapsamında yaptığınız staj zorunlu stajınızdan sayılabilir. Bunun için staja gitmeden önce Erasmus stajınızın bilgilerini Staj Komisyonuna bildirip onay almanız gerekir. Onaydan sonraki işlemler diğer stajlarla aynıdır. Staj defterinizi siz doldurursunuz, sicil fişini iş yeri doldurur. İkisini de aynı şekilde teslim edersiniz.",
+  ],
+  [
+    "Belgede tarama uygulamasının logosu olması sorun mu?",
+    "Hayır, telefonla tarama yapan uygulamaların sayfaya eklediği logo, belgenin okunmasını engellemiyorsa sorun olmaz. Logo bir yazının, imzanın veya kaşenin üzerine geliyorsa sayfayı yeniden tarayın.",
+  ],
+  [
+    "Belgeleri tarayıcıyla mı taramalıyım, fotoğraf çeksem olur mu?",
+    "İkisi de olur, tarayıcı kullanmanız ya da telefonla fotoğraf çekmeniz fark etmez. Önemli olan belgenin okunaklı yüklenmesidir. Göndermeden önce dosyayı açıp yazıların, imzaların ve kaşelerin net göründüğünü kontrol edin.",
+  ],
+  [
+    "Yalnız stajım kaldı, ne zaman staj yapabilirim?",
+    "Mezuniyet için gereken diğer şartları tamamladıysanız ve yalnız stajınız kaldıysa yıl boyunca istediğiniz zaman staj yapabilirsiniz. Yaz dönemini beklemeniz gerekmez. Staj yapmak için ders seçimi yapmanız da gerekmez.",
+  ],
+  [
+    "Sicil fişi zarfını öğrenci işleri mi mühürler?",
+    "Hayır, zarfı öğrenci işleri mühürlemez. Sicil fişini iş yeri doldurur, zarfı da iş yeri kapatıp kaşeler veya mühürler. Siz kapalı zarfı açmadan komisyona teslim edersiniz.",
+  ],
+  [
+    "Haftada iki günüm boş, dönem içinde staj yapabilir miyim?",
+    "Hayır, haftada iki gün dönem içi staj için yeterli değildir. Dönem içinde yapılan staj haftada en az üç gün olmalıdır. Haftada en az üç gününüz staja uygun değilse stajınızı yaz döneminde yapabilirsiniz.",
+  ],
+];
 export const faq = [
   [
     "Ücretli staj için hangi belgeler gerekli?",
@@ -213,11 +248,14 @@ export const faq = [
     "Ücretsiz staj için hangi belgeler gerekli?",
     "EK-1 yaz stajı kabul formu ve EK-3 Excel tablosu yeterli.",
   ],
-  ["Ek-2 ne zaman gerekir?", "Ücret alacaksanız EK-2 belgesini de doldurun."],
+  [
+    "Ek-2 ne zaman gerekir?",
+    "Ücret alacaksanız ve iş yeri devlet katkısı isteyecekse EK-2 belgesini doldurun. Kamu kurumunda gerekmez.",
+  ],
   ["Başvurumu kim inceler?", "Son kararı staj komisyonu verir."],
   [
     "Staj sicil fişini nasıl teslim ederim?",
-    "Staj sicil fişi işveren tarafından doldurulur. Mühürlü zarfı komisyona elden verin.",
+    "Staj sicil fişi işveren tarafından doldurulur. Zarfın kapandığı yeri iş yeri kaşeler veya mühürler, yalnız imza yetmez. Defterinizi yükledikten sonra zarfı komisyona elden verin.",
   ],
   [
     "Defteri ne zaman yüklerim?",
@@ -288,6 +326,6 @@ export const faq = [
   ],
   [
     "Staj bürosuna sigortayla ilgili nasıl ulaşabilirim?",
-    "Bölümün staj sayfasında sigorta işlemleri için mfstaj@balikesir.edu.tr adresi belirtiliyor.",
+    "Sigorta, tarih değişikliği, rapor ve EK-2 için mfstaj@balikesir.edu.tr adresine yazın.",
   ],
 ];

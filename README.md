@@ -1,6 +1,6 @@
 # BAÜN · Yaz Stajı Merkezi
 
-İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır. 
+İleri İnternet Programlama final projesi. Öğrenciler hesap açıp başvurur, komisyon belgeleri denetler ve stajı sonuçlandırır.
 **Canlı site: https://baunstaj.onrender.com**
 
 > **İlk giriş 5 dakika sürebilir.** Site ücretsiz sunucuda çalışır ve kullanılmadığında uyur. Sayfa açılana kadar bekleyin, sonrasında normal hızda çalışır.
@@ -11,11 +11,11 @@
 
 ![Ana sayfa](docs/merkez.png)
 
-| Nasıl denenir | Nereden |
-|---|---|
+| Nasıl denenir               | Nereden                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Parolasız, kurgu kayıtlarla | Giriş yap sayfasının sağındaki **Hoca olarak gir** ve **Öğrenci olarak gir** düğmeleri. Doğrudan adresi [baunstaj-demo.onrender.com](https://baunstaj-demo.onrender.com) |
-| Öğrenci hesabıyla | **Kayıt ol**. Doğrulama kodu e-postayla gelir. |
-| Komisyon başkanı olarak | **Komisyon başkanı koduyla gir**. Kod depoda yazmaz. |
+| Öğrenci hesabıyla           | **Kayıt ol**. Doğrulama kodu e-postayla gelir.                                                                                                                           |
+| Komisyon başkanı olarak     | **Komisyon başkanı koduyla gir**. Kod depoda yazmaz.                                                                                                                     |
 
 Taranmış belge okuma birkaç dakika sürebilir. Kurgu olmayan belge veya kişisel bilgi yüklemeyin.
 
@@ -43,11 +43,11 @@ npm ci
 npm run demo
 ```
 
-| Hesap | E-posta | Parola |
-|---|---|---|
-| Öğrenci | ogrenci1@example.test | Demo-1 |
-| Komisyon başkanı | hoca@example.test | Demo-hoca |
-| Komisyon üyesi | uye@example.test | Demo-uye |
+| Hesap            | E-posta               | Parola    |
+| ---------------- | --------------------- | --------- |
+| Öğrenci          | ogrenci1@example.test | Demo-1    |
+| Komisyon başkanı | hoca@example.test     | Demo-hoca |
+| Komisyon üyesi   | uye@example.test      | Demo-uye  |
 
 Diğer öğrenciler için 1 yerine 2–15 kullanılır. Kayıtlar ayrı bir `demo.sqlite` dosyasındadır. Bu hesaplar yalnız `npm run demo` ile çalışır.
 
@@ -78,7 +78,8 @@ Sayfayı ilk açtığınızda terminalde sekiz haneli bir **ilk kurulum kodu** y
 
 Taranmış form önce bu bilgisayarda Tesseract ile okunur, kaşe ve imza kutularında iz aranır. Belge dışarı gönderilmez. Ollama açıksa görsel model de kullanılır. OLLAMA_URL ile kurum içi başka bir sunucu veya kurumun onayladığı bir GPU hizmeti, OLLAMA_MODEL ile başka bir model seçilebilir. Bilgisayarda doldurulmuş ama taranmamış PDF ve DOCX, ıslak imza ve kaşe maddelerinden döner. Başvuru belgeleri en çok 5 MB, defter PDF'i 25 MB olabilir. Uzun defterler ikişer sayfa işlenir. Özet ve şüpheler komisyonun doğrulayacağı önerilerdir. Model sorununda başvuru manuel incelemeye geçer.
 
-İsteğe bağlı sunucu ayarları için .env.local değerleri aşağıdadır. Değerler boşsa dış gönderim kapalıdır. 
+İsteğe bağlı sunucu ayarları için .env.local değerleri aşağıdadır. Değerler boşsa dış gönderim kapalıdır.
+
 ```dotenv
 STAJ_KEY=
 STAJ_KEY_FILE=
@@ -115,9 +116,22 @@ Akış testi ayrı geçici veritabanıyla 33219 portunda çalışır. Dış bild
 - [Orijinal kuralların yerel görünümü](docs/denetim.html), [kural motoru](lib/rules.ts), [yerel model](lib/vision.ts), [veritabanı](lib/db.ts), [asistan ve bildirimler](lib/services.ts)
 - [Masaüstü](docs/merkez.png), [mobil](docs/mobil.png), [öğrenci](docs/ogrenci.png), [komisyon](docs/komisyon.png)
 
+## Güvenlik
+
+- **Yetki:** Her işlem ve her dosya indirme sunucuda denetlenir. Öğrenci yalnız kendi başvurusunu, belgelerini ve sohbetlerini görür. Belgelerin herkese açık adresi yoktur.
+- **Parola ve oturum:** Parolalar tuzlu scrypt özetiyle, oturum ve danışman bağlantısı anahtarları SHA-256 özetiyle saklanır. Art arda 8 hatalı denemeden sonra giriş 15 dakika kapanır.
+- **Hesap:** E-posta doğrulanmadan giriş açılmaz. Parola e-postaya gelen kodla yenilenir ve açık oturumlar kapanır.
+- **Şifreleme:** Kimlik numaraları ve belgeler dahil veritabanının tamamı AES-256 ile şifrelidir. Canlı sitenin kalıcı kopyası da şifreli durur.
+- **Karar:** Komisyon bir belgeye bakarken yenisi yüklenirse eski belgeye göre verilen karar kabul edilmez. Kararlar tek işlemde kaydedilir ve geçmişte görünür.
+- **Dosya ve form:** Dosyanın türü ve açılmış boyutu işlenmeden ölçülür. Başka siteden gönderilen istekler reddedilir.
+- **Bildirim:** E-postalarda kimlik numarası, telefon ve belge bulunmaz. Tek istisna, komisyonun staj bürosuna gönderdiği EK-3 tablosudur. Sigorta girişi için gerekir.
+- **KVKK:** Belgeyi kimin açtığı kaydedilir. Öğrenci verisinin kopyasını indirebilir ve silinmesini isteyebilir.
+
 ## Sınırlar
 
-Eğitim örnekleri ve hazır kararlar deneme içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri ve komisyonun kayıtlı yanıtlarında arama yapar. Özgün geçmiş soru arşivi henüz paylaşılmadı. Geldiğinde **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
+Canlı site bir ders projesidir. Render, Neon ve Brevo yurt dışında olduğu için gerçek kimlik bilgisi ve belge yüklenmemelidir. Gerçek kullanımda uygulama üniversitenin sunucusunda çalışmalıdır. Öğrenci numarasının o kişiye ait olduğu otomatik doğrulanmaz, komisyon kontrol eder.
+
+Eğitim örnekleri ve hazır kararlar deneme içindir. [Belge listesi ve sohbet ayarları](docs/06-belgeler-sohbet.md) bu sürümün kullanımını açıklar. Resmî dosyalar bölümün bağlantılarından kontrol edilmeli ve gerektiğinde başkan tarafından yayımlanmalıdır. Yeni yılın tarihlerini başkan **Ayarlar → Akademik takvim** bölümünden girer. Asistan 25 kural, örnek sorular, yönerge bilgileri, [bölüm staj sistemindeki](https://staj.civa.gen.tr/bilgi) soru-cevaplar ve komisyonun kayıtlı yanıtlarında arama yapar. Ek soru arşivi **Ayarlar → Geçmiş soru arşivi** bölümünden XLSX, CSV veya JSON olarak yüklenir.
 
 Saklama süresi Ayarlar’dan değişir, varsayılan 5 yıldır ve bir varsayımdır. Canlı sitede kayıt kodu ve yanıt e-postaları denendi. Gerçek belge, el yazısı, Ollama ile görsel model, Telegram ve telefon bildirimi teslimi denenmedi. Canlı sitede görsel model yoktur. Belgeler OCR ve kurallarla okunur, ıslak imza ve kaşeye komisyon karar verir. WhatsApp bildirimi yoktur. Danışman tablosu uygulama içinde sunulur. Yetkili eşitleme klasörü isteğe bağlıdır.
 

@@ -9,7 +9,12 @@ import {
   ArrowRight,
   CalendarDays,
 } from "lucide-react";
-import { calendar, iso, windowCheck, type Check as Item } from "../lib/rules";
+import {
+  calendar,
+  uploadBy,
+  windowCheck,
+  type Check as Item,
+} from "../lib/rules";
 import type { Stage, View, RecordRow } from "../lib/shared";
 
 export function localTime(at: string) {
@@ -220,9 +225,7 @@ export function Dates({
   const [sat, toggle] = useState(include),
     [start, begin] = useState(edit?.start || initial),
     [end, finish] = useState(edit?.end || calendar(initial, include));
-  const deadline = start
-    ? iso(new Date(Date.parse(start) - 20 * 86400000))
-    : "";
+  const deadline = start ? uploadBy(start) : "";
   const result = start && end ? windowCheck(start, end, sat) : null;
   return (
     <div className="dateBox">
@@ -263,6 +266,17 @@ export function Dates({
         />{" "}
         Cumartesi çalışıyorum
       </label>
+      {start && new Date(start).getUTCDay() !== 1 && (
+        <label>
+          Neden pazartesi başlamıyorsun?
+          <input
+            name="why"
+            required
+            maxLength={300}
+            placeholder="Örn. pazartesi resmî tatil"
+          />
+        </label>
+      )}
       <div aria-live="polite">
         {start ? (
           <>
@@ -272,8 +286,8 @@ export function Dates({
             </b>
             {deadline < today && (
               <p className="late">
-                <CircleAlert size={17} /> 20 günlük süre geçti. Geç başvuru için
-                komisyonla iletişime geç. Kabul garantisi yok.
+                <CircleAlert size={17} /> Son yükleme günü geçti. Geç başvuru
+                için komisyonla iletişime geç. Kabul garantisi yok.
               </p>
             )}
             <p>{result?.reason || "Bitiş tarihini formdaki gibi gir."}</p>

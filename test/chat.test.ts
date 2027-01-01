@@ -6,7 +6,9 @@ process.env.OPENAI_API_KEY = "";
 const { ready, all, one } = await import("../lib/db");
 const { chatReply, review, grounded } = await import("../lib/chat");
 const { catalog, documentParts } = await import("../lib/catalog");
-const { faq } = await import("../lib/shared");
+const { factAnswer } = await import("../lib/assistant");
+const { work, uploadBy } = await import("../lib/rules");
+const { faq, official } = await import("../lib/shared");
 await ready;
 test("Öğrenci sohbetinde bağlam, komisyon onayı ve düzeltme", async () => {
   const a = await chatReply("Ücretli staj için hangi belgeler gerekli?", 2, "");
@@ -280,6 +282,69 @@ test("Kesin yanıt yoksa en yakın kaynak verilir, soru yine komisyona gider", a
   assert.match(none.answer, /komisyona/i);
   assert.match(
     (await chatReply("Hastalanırsam stajım ne olur?", 0, "")).answer,
-    /önceden bildirin/,
+    /komisyona bildirin/,
+  );
+});
+
+test("Bölüm staj sistemindeki resmî yanıtlar verilir", () => {
+  for (const [q, want] of [
+    [
+      "Fiziksel defteri elden getirmem gerekiyor mu?",
+      /yalnız komisyon isterse/,
+    ],
+    [
+      "Sicil fişi zarfına kaşe şart mı, imza yeter mi?",
+      /yalnız imza yeterli değildir/,
+    ],
+    ["Erasmus stajı zorunlu staj yerine geçer mi?", /^Evet/],
+    ["Camscanner logosu sorun olur mu?", /sorun olmaz/],
+    ["Belgeleri fotoğraf çeksem olur mu?", /fark etmez/],
+    ["Sadece stajım kaldı, ne zaman yapabilirim?", /yıl boyunca/],
+    ["Haftada iki gün staj yapabilir miyim?", /en az üç gün/],
+    ["Rapor aldım ne yapmalıyım?", /mfstaj/],
+    ["Yaz stajı başvurusu en son ne zaman?", /16\.07\.2027/],
+    ["28 Ekim iş günü mü?", /tam iş günü/],
+    ["Cumartesi çalışmak için onay gerekiyor mu?", /onay almanız gerekmez/],
+    ["Kamu kurumunda EK-2 gerekli mi?", /gerekmez/],
+  ] as [string, RegExp][])
+    assert.match(factAnswer(q), want, q);
+  assert.equal(factAnswer("Denetim raporu nedir?"), "");
+  assert.equal(work("2026-10-28", false), 1);
+  assert.equal(uploadBy("2027-08-16"), "2027-07-16");
+  assert.equal(uploadBy("2027-07-05"), "2027-06-15");
+});
+
+test("Asistan bölümün 8 sorusunu ve benzerlerini aynı bilgiyle yanıtlar", async () => {
+  assert.equal(official.length, 8);
+  for (const [q, a] of official)
+    assert.ok((await chatReply(q, 0, "")).answer.startsWith(a), q);
+  // Öğrenci aynı şeyi başka sözcüklerle sorar.
+  const alike: [string, number][] = [
+    ["staj defterini nasıl teslim edeceğim", 0],
+    ["defter teslimi zorunlu mu", 0],
+    ["zarfa sadece imza atılsa olur mu", 1],
+    ["sicil fişi zarfına kaşe basmadılar sorun olur mu", 1],
+    ["erasmusla gittiğim staj sayılıyor mu", 2],
+    ["yurt dışında erasmus stajı yapsam zorunlu staja sayılır mı", 2],
+    ["camscanner yazısı çıkıyor belgede sorun olur mu", 3],
+    ["tarama programının filigranı var kabul edilir mi", 3],
+    ["telefonla fotoğraf çekip belgeyi yüklesem olur mu", 4],
+    ["belgeleri tarayıcıdan mı geçirmem lazım", 4],
+    ["sadece stajım kaldı mezun olmak için ne zaman yapabilirim", 5],
+    ["bütün derslerimi verdim tek stajım kaldı", 5],
+    ["zarfı öğrenci işlerine mi mühürleteceğim", 6],
+    ["zarfı kim mühürlüyor", 6],
+    ["haftanın iki günü boşum dönem içi staj olur mu", 7],
+    ["haftada 2 gün staja gitsem kabul edilir mi", 7],
+  ];
+  const wrong = [];
+  for (const [q, i] of alike) {
+    const got = (await chatReply(q, 0, "")).answer;
+    if (!got.startsWith(official[i][1])) wrong.push([q, got.slice(0, 90)]);
+  }
+  assert.deepEqual(wrong, []);
+  assert.match(
+    (await chatReply("defteri çıktı alıp elden vermem lazım mı", 0, "")).answer,
+    /^Hayır, defteri elden/,
   );
 });

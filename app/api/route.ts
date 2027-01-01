@@ -112,7 +112,7 @@ const select = "SELECT apps.*,name,no FROM apps JOIN users ON users.id=owner ";
 function user(req: NextRequest) {
   return one(
     "SELECT users.id,name,no,email,admin,must,verified,tech,coded FROM sessions JOIN users ON uid=users.id WHERE token=? AND expires>?",
-    req.cookies.get(cookie)?.value || "",
+    accounts.sealed(req.cookies.get(cookie)?.value),
     Date.now(),
   );
 }
@@ -122,7 +122,12 @@ const decides = (u: { admin?: unknown }) =>
   u.admin === 1 || (u.admin === 2 && !research());
 function signIn(req: NextRequest, uid: number, body: object = { ok: true }) {
   const token = randomBytes(32).toString("hex");
-  run("INSERT INTO sessions VALUES(?,?,?)", token, uid, Date.now() + 28800000);
+  run(
+    "INSERT INTO sessions VALUES(?,?,?)",
+    accounts.sealed(token),
+    uid,
+    Date.now() + 28800000,
+  );
   const res = NextResponse.json(body);
   res.cookies.set(cookie, token, {
     httpOnly: true,
@@ -273,7 +278,7 @@ export async function GET(req: NextRequest) {
     if (
       !one(
         "SELECT token FROM advisor WHERE token=? AND expires>?",
-        key,
+        accounts.sealed(key),
         Date.now(),
       )
     )
@@ -891,7 +896,11 @@ export async function POST(req: NextRequest) {
     if (action === "share" && u.admin === 1) {
       run("DELETE FROM advisor");
       const token = randomBytes(32).toString("hex");
-      run("INSERT INTO advisor VALUES(?,?)", token, Date.now() + 86400000);
+      run(
+        "INSERT INTO advisor VALUES(?,?)",
+        accounts.sealed(token),
+        Date.now() + 86400000,
+      );
       return NextResponse.json({ token });
     }
     if (action === "revoke" && u.admin === 1) {
@@ -899,7 +908,10 @@ export async function POST(req: NextRequest) {
       return success;
     }
     if (action === "logout") {
-      run("DELETE FROM sessions WHERE token=?", req.cookies.get(cookie)!.value);
+      run(
+        "DELETE FROM sessions WHERE token=?",
+        accounts.sealed(req.cookies.get(cookie)!.value),
+      );
       success.cookies.delete(cookie);
       return success;
     }
@@ -925,7 +937,7 @@ export async function POST(req: NextRequest) {
       run(
         "DELETE FROM sessions WHERE uid=? AND token!=?",
         u.id,
-        req.cookies.get(cookie)!.value,
+        accounts.sealed(req.cookies.get(cookie)!.value),
       );
       return NextResponse.json({
         ok: true,
@@ -1266,9 +1278,13 @@ export async function POST(req: NextRequest) {
         end <= start
       )
         return fail("Onayları, firmayı ve tarih sırasını kontrol edin.");
+      // Kamu kurumunda ve devlet katkısı istenmeyen stajda EK-2 doldurulmaz.
+      const free = paid && !!get("noEk2");
+      const why =
+        new Date(start).getUTCDay() !== 1 ? get("why").slice(0, 300) : "";
       const docs = await Promise.all(
-        (paid ? ["Form", "Excel", "Ek-2"] : ["Form", "Excel"]).map((k) =>
-          readFile(form, k),
+        (paid && !free ? ["Form", "Excel", "Ek-2"] : ["Form", "Excel"]).map(
+          (k) => readFile(form, k),
         ),
       );
       const { hashes, ...result } = await inspect(
@@ -1348,7 +1364,11 @@ export async function POST(req: NextRequest) {
             result.checks
               .map((c) => c.message_to_student)
               .filter(Boolean)
-              .join(" "),
+              .join(" ") +
+            (why ? " Pazartesi başlamama gerekçesi: " + why : "") +
+            (free
+              ? " EK-2 yüklenmedi, iş yeri kamu kurumu ya da devlet katkısı istemiyor."
+              : ""),
         );
         return success;
       });
@@ -1557,6 +1577,13 @@ export async function POST(req: NextRequest) {
               : who.no + " numarası için uygun bir staj kaydı yok.",
         });
       const app = Number(r.id);
+      // Bölümün soru-cevabı: defter teslim edilmeden sicil fişi kabul edilmez.
+      if (r.status === "active")
+        return NextResponse.json({
+          ok: true,
+          unmatched:
+            r.name + " defterini henüz yüklemedi. Fiş defterden sonra alınır.",
+        });
       const result = read
         ? readSlip(
             read.runs,
@@ -1670,6 +1697,16 @@ export async function POST(req: NextRequest) {
       };
       const is = (...s: string[]) => s.includes(String(r.status));
       if (!u.admin) {
+        // Başvuru, komisyon belgelerini açana kadar geri çekilebilir.
+        if (action === "withdraw" && is("error", "revise", "review")) {
+          if (is("review") && one("SELECT app FROM access WHERE app=?", id))
+            return fail(
+              "Komisyon incelemeye başladı. Vazgeçmek için komisyona yazın.",
+            );
+          tellOffice("Başvuru geri çekildi · " + u.name);
+          privacy.eraseApp(id);
+          return success;
+        }
         if (action === "appeal" && is("error")) {
           tellOffice("Ön kontrole itiraz · " + u.name);
           return move("appeal", note);
@@ -1742,6 +1779,17 @@ export async function POST(req: NextRequest) {
       )
         return move(r.status as Stage, "Belge aslı komisyona teslim edildi.");
       const pendingOriginal = one("SELECT app FROM originals WHERE app=?", id);
+      // Ekranda açık duran eski belgeye bakılarak karar verilmez.
+      if (
+        ["approve", "reject", "accept", "return"].includes(action) &&
+        get("seen") &&
+        get("seen") !==
+          String(one("SELECT max(id) n FROM files WHERE app=?", id)?.n)
+      )
+        return fail(
+          "Siz bakarken bu kayda yeni belge eklendi. Sayfayı yenileyip yeni belgeyi inceleyin.",
+          409,
+        );
       if (pendingOriginal && ["approve", "finalize"].includes(action))
         return fail("Önce belge aslının teslimini kaydedin.");
       if (is("review", "appeal")) {
@@ -1876,6 +1924,8 @@ export async function POST(req: NextRequest) {
         return move("active");
       }
       if (is("book", "accepted", "redo", "active")) {
+        if (action === "receive" && is("active"))
+          return fail("Öğrenci defterini yüklemeden sicil fişi kabul edilmez.");
         if (action === "receive" && !r.received) {
           run("UPDATE apps SET received=1 WHERE id=?", id);
           return move(r.status as Stage, "Mühürlü sicil zarfı teslim alındı.");

@@ -42,7 +42,15 @@ function Password({ name = "password", label = "Parola", fresh = false }) {
     </label>
   );
 }
-export function Notice({ demo, cloud }: { demo?: boolean; cloud?: boolean }) {
+export function Notice({
+  demo,
+  live,
+  cloud,
+}: {
+  demo?: boolean;
+  live?: boolean;
+  cloud?: boolean;
+}) {
   return (
     <>
       <p>
@@ -69,6 +77,13 @@ export function Notice({ demo, cloud }: { demo?: boolean; cloud?: boolean }) {
           bölümü, yanıt için yurt dışındaki OpenAI hizmetine gönderilir. Adınız,
           numaranız ve belgeleriniz gönderilmez. Sorularınıza kişisel bilgi
           yazmayın.
+        </p>
+      )}
+      {live && (
+        <p>
+          Bu bir ders projesidir. Site Render’da çalışır, kayıtların şifreli
+          kopyası Neon’da durur, e-postalar Brevo ile gönderilir. Bu hizmetler
+          yurt dışındadır. Gerçek kimlik bilgisi ve belge yüklemeyin.
         </p>
       )}
       {demo && <p>Bu eğitim ortamına yalnızca kurgu belge yükleyin.</p>}
@@ -227,7 +242,7 @@ export function SignIn({ v, send }: { v: View; send: Send }) {
               <>
                 <details>
                   <summary>Aydınlatma metni</summary>
-                  <Notice demo={v.demo} cloud={!!v.chatModel} />
+                  <Notice demo={v.demo} live={v.live} cloud={!!v.chatModel} />
                 </details>
                 <label className="tick">
                   <input name="informed" type="checkbox" required /> Aydınlatma

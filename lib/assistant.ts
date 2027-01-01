@@ -10,7 +10,7 @@ import {
   work,
 } from "./rules";
 import { plain } from "./form";
-import { guidance, stages, type Stage } from "./shared";
+import { guidance, official, stages, type Stage } from "./shared";
 const clean = (s: string) =>
   plain(s)
     .replace(/[^a-z0-9 ]/g, " ")
@@ -209,7 +209,56 @@ export function statusAnswer(rows: Status[]) {
   );
 }
 // Yönerge ve el kitabından, denetim kurallarının kapsamadığı konular.
+// “soru-cevap” kaynaklılar bölümün staj.civa.gen.tr sayfasındaki yanıtlardır.
+const civa = "Bölüm staj sistemi, soru-cevap";
+const rules = "Bölüm staj sistemi, kurallar";
 const facts: [RegExp, string, string][] = [
+  [
+    /(?:zarf|sicil).*ogrenci isleri|ogrenci isleri.*(?:zarf|sicil)|zarf\w* kim (?:kapat|muhur|kase)/,
+    official[6][1],
+    civa,
+  ],
+  [
+    /(?:zarf|sicil).*(?:kase|muhur|damga|imza|ogrenci isleri|kim kapat)|(?:kase|muhur|imza).*(?:zarf|sicil)/,
+    official[1][1],
+    civa,
+  ],
+  [
+    /(?:once|defter).*(?:sicil|zarf).*(?:once|defter|teslim|ver)|(?:sicil|zarf).*(?:once|defter)/,
+    "Önce defterinizi tek PDF olarak yükleyin. Defter teslim edilmeden sicil fişi kabul edilmez. Ardından kaşeli zarfı elden verin.",
+    civa,
+  ],
+  [
+    /defter.*(?:fiziksel|elden|kagit|cikti|basili|aslini|orijinal|getir)|(?:fiziksel|basili|kagit) defter/,
+    "Hayır, defteri elden getirmeniz gerekmez. Bütün sayfalarını eksiksiz ve okunaklı biçimde tarayıp tek PDF olarak sisteme yüklemeniz yeterlidir. Defterin kâğıt halini yalnız komisyon isterse getirirsiniz, bu yüzden atmayın.",
+    civa,
+  ],
+  [
+    /defter.*(?:nasil|zorun).*(?:teslim|yukle|ver)|defter.*teslim.*(?:nasil|zorun)/,
+    official[0][1],
+    civa,
+  ],
+  [
+    /camscanner|filigran|(?:tara|uygulama)\w*.*logo|logo.*(?:tara|uygulama|belge|sorun)/,
+    official[3][1],
+    civa,
+  ],
+  [
+    /(?:foto|telefon\w* (?:cek|tara)|kamera).*(?:belge|evrak|form|defter|yukle|olur|tara)|(?:belge|evrak|form|defter)\w* .*(?:foto|telefonla|tarayici)|tarayici\w* .*(?:sart|zorun|gerek|lazim|foto)/,
+    official[4][1] +
+      " Formu PDF ya da JPG, defteri tek PDF olarak yükleyin. Formda imza ve kaşe kâğıda ıslak atılmış olmalıdır.",
+    civa,
+  ],
+  [
+    /(?:form|evrak|belge)\w* (?:asl|orijinal)|(?:islak imzali|orijinal) (?:form|evrak|belge)|sekreterlig/,
+    "Başvurunuz onaylandıktan sonra formun ıslak imzalı aslını bölüm sekreterliğine verin. Onay olmadan staja başlanmaz.",
+    rules,
+  ],
+  [
+    /dekont|(?:ek ?2|issizlik fonu|devlet katkisi).*(?:gonder|teslim|mail|e ?posta|ne zaman)/,
+    "EK-2’yi başvuruda sisteme yükleyin. Staj bitince EK-2’yi ücret dekontuyla mfstaj@balikesir.edu.tr adresine e-postayla da gönderin. Dekont gönderilmezse iş yerine devlet katkısı ödenmez.",
+    rules,
+  ],
   [
     /(?=.*(?:15 temmuz|30 agustos|29 ekim|bayram|resmi tatil))(?=.*(?:fazla|ekstra|uza|ekle|telafi|eksil|eksik|bir gun daha|kac gun))/,
     "Hayır, fazladan staj yapmazsınız. Resmî tatil iş günü sayılmaz, toplam yine 20 iş günüdür. Hafta içine gelen her tatil günü için bitiş tarihi bir iş günü ileri kayar. Örneğin 15 Temmuz stajınızın arasındaysa o gün çalışmazsınız ve staj bir iş günü geç biter. EK-1’e bu bitiş tarihini yazın, staj planlayıcı tarihi hesaplar.",
@@ -217,8 +266,8 @@ const facts: [RegExp, string, string][] = [
   ],
   [
     /pazartesi/,
-    "Olağanüstü bir durum yoksa staj pazartesi günü başlamalıdır.",
-    "Staj el kitabı",
+    "Staj pazartesi günü başlar. Başka bir gün başlayacaksanız başvuruda gerekçesini yazın, kararı komisyon verir.",
+    "Staj el kitabı, " + civa,
   ],
   [
     /yaz okul|yaz ogretim/,
@@ -229,6 +278,41 @@ const facts: [RegExp, string, string][] = [
     /kac (?:tane |adet )?staj|toplam (?:kac|staj)|kac kez staj|ikinci staj|2 staj/,
     "Bölümde 20’şer iş günlük iki zorunlu staj vardır, toplam 40 iş günü. Birincisi için 2. sınıfın, ikincisi için 3. sınıfın yazı önerilir. Her staj için ayrı kabul formu doldurulur.",
     "Staj el kitabı",
+  ],
+  [
+    /rapor\w* (?:al|gun)|raporlu|hastalan|hasta ol/,
+    "Raporunuzu aldığınız gün komisyona bildirin ve mfstaj@balikesir.edu.tr adresine de gönderin. Onaylı rapordaki iş günleri staja sayılmaz, bu günleri sonradan tamamlarsınız.",
+    rules,
+  ],
+  [
+    /basvur\w* (?:en son |en gec )?ne zaman\b(?! basla)|basvur\w*.*(?:ne zaman (?:acil|bit|kapan)|acildi mi|acik mi|kapandi mi|son (?:gun|tarih))/,
+    "Yaz stajı başvurusu 1 Haziran’da açılır. 2027 yazı için başvuru dönemi 01.06.2027 – 16.07.2027’dir, son günü her yıl komisyon belirler. Belgenizi başlangıçtan en az 20 gün önce de yüklemiş olmalısınız. Dönem içi stajda başvuru her ayın 10’una kadar yapılır.",
+    rules + ", EK-1 md. 21",
+  ],
+  [
+    /basvuru\w*.*geri cek|geri cek.*basvuru/,
+    "Komisyon incelemeye başlayana kadar başvurunuzu panelinizdeki “Başvuruyu geri çek” bölümünden geri çekebilirsiniz. İnceleme başladıysa komisyona yazın.",
+    rules,
+  ],
+  [
+    /cumartesi.*(?:onay|izin|sayil|calis|dahil)/,
+    "İş yeri cumartesi çalışıyorsa cumartesiler de iş günü sayılır, ayrıca onay almanız gerekmez. Bunu EK-1’de “E” yazarak belirtin. İş yeri de sicil fişinde cumartesi çalıştığını yazmalıdır.",
+    rules + ", EK-1 md. 13",
+  ],
+  [
+    /arife|28 ekim|yarim gun/,
+    "Arife ve 28 Ekim gibi yarım günler tam iş günü sayılır. Resmî ve dinî bayram günleri sayılmaz.",
+    rules,
+  ],
+  [
+    /(?:iki|2) staj\w* (?:defter|birlikte|ayni anda)|defterleri birlikte/,
+    "İki stajın defterini birlikte teslim edebilirsiniz. Her defter kendi süresi içinde verilmelidir.",
+    rules,
+  ],
+  [
+    /kamu.*ek ?2|ek ?2.*(?:kamu|sart|zorunlu|gerek)/,
+    "EK-2, ücretli stajda iş yeri devlet katkısı isteyecekse doldurulur. Kamu kurumlarında EK-2 gerekmez.",
+    rules,
   ],
   [
     /gonullu/,
@@ -261,6 +345,11 @@ const facts: [RegExp, string, string][] = [
     "Staj el kitabı, EK-1",
   ],
   [
+    /erasmus/,
+    official[2][1] + " Fakülte yurt dışı stajında sigorta yaptırmaz.",
+    civa + ", Yönerge md. 5/b",
+  ],
+  [
     /yurt ?disi/,
     "Yurt dışında staj yapabilirsiniz. Süre ve onay kuralları yurt içiyle aynıdır, EK-1’deki yurt dışı alanına E yazılır. Fakülte sigorta yaptırmaz.",
     "Staj yönergesi md. 5",
@@ -271,19 +360,26 @@ const facts: [RegExp, string, string][] = [
     "Staj el kitabı",
   ],
   [
-    /mezun|okul uza|dersim kalmadi/,
-    "Bütün derslerini geçmiş, yalnız stajı kalmış öğrenci yıl boyunca staj yapabilir. Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
-    "Staj el kitabı",
+    /mezun|okul uza|dersim kalmadi|(?:sadece|yalniz\w*|tek) staj\w* (?:kal|var)/,
+    official[5][1] +
+      " Devam zorunluluğu olmayan dersi kalanlar sınav dönemleri dışında yapabilir. Defterinizi hemen teslim edip hızlı değerlendirme isteyebilirsiniz.",
+    "Staj el kitabı, " + civa,
   ],
   [
-    /donem ici.*(?:kac gun|yap|sart)/,
-    "Dönem içinde haftada en az üç gün staj yapılabilir. O günlerde devam zorunlu dersiniz olmamalıdır. Bu stajda EK-1A kullanılır.",
-    "Staj el kitabı",
+    /hafta(?:da|nin) (?:2|iki) (?:bos )?gun/,
+    official[7][1] +
+      " Staj günlerinde devam zorunlu dersiniz olmamalıdır. Bu stajda EK-1A kullanılır, bu sistem yalnız yaz stajını alır.",
+    "Staj el kitabı, " + civa,
+  ],
+  [
+    /donem ici.*(?:kac gun|yap|sart|bos gun|gunum)|haftada (?:1|2|3|bir|iki|uc) (?:bos )?gun/,
+    "Dönem içinde staj haftada en az üç gün olmalıdır, haftada iki gün yeterli değildir. O günlerde devam zorunlu dersiniz olmamalıdır. Bu stajda EK-1A kullanılır, bu sistem yalnız yaz stajını alır.",
+    "Staj el kitabı, " + civa,
   ],
   [
     /vazgec|iptal|tarih\w* degis/,
-    "Tarih değişikliği veya vazgeçme halinde en az 5 gün önceden dilekçeyle fakülteye bilgi verin: mfstaj@balikesir.edu.tr.",
-    "EK-1, öğrencinin onayı",
+    "Tarih değişikliği veya vazgeçme halinde en az 5 gün önceden dilekçeyle fakülteye bilgi verin: mfstaj@balikesir.edu.tr. Komisyona da geçerli gerekçenizi yazın. Kabul edilirse yeni form ve yeni onay gerekir.",
+    "EK-1, öğrencinin onayı, " + rules,
   ],
   [
     /itiraz.*(?:sonuc|degerlendirme)|degerlendirme\w*.*itiraz/,
@@ -291,6 +387,10 @@ const facts: [RegExp, string, string][] = [
     "Staj yönergesi md. 7",
   ],
 ];
+export function officialAnswer(text: string) {
+  const same = official.find(([q]) => clean(q) === clean(text));
+  return same ? same[1] + " · " + civa : "";
+}
 export function factAnswer(text: string) {
   const key = clean(text);
   const hit = facts.find(([re]) => re.test(key));
