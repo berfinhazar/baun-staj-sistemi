@@ -855,7 +855,7 @@ export default function Page() {
             </article>
             <details className="privacy">
               <summary>Veri işleme ve gizlilik</summary>
-              <Notice demo={v.demo} cloud={!!v.chatModel} />
+              <Notice demo={v.demo} live={v.live} cloud={!!v.chatModel} />
             </details>
           </>
         )}
@@ -1302,13 +1302,13 @@ export default function Page() {
               )}
               {paid && !free && upload("Ek-2")}
               <p>
-                {v.demo && "Yalnızca kurgu belge yükleyin. "}
+                {(v.demo || v.live) && "Yalnızca kurgu belge yükleyin. "}
                 Belgeler bu sunucuda şifreli saklanır, yalnız komisyon görür.
                 Dosya başına en çok 5 MB.
               </p>
               <details>
                 <summary>Aydınlatma metni</summary>
-                <Notice demo={v.demo} cloud={!!v.chatModel} />
+                <Notice demo={v.demo} live={v.live} cloud={!!v.chatModel} />
               </details>
               <label>
                 <input name="read" required type="checkbox" /> Aydınlatma
